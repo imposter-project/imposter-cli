@@ -25,6 +25,7 @@ import (
 	config2 "github.com/imposter-project/imposter-cli/internal/config"
 	"github.com/imposter-project/imposter-cli/internal/engine"
 	"github.com/imposter-project/imposter-cli/internal/engine/awslambda"
+	"github.com/imposter-project/imposter-cli/internal/plugin"
 	"github.com/spf13/cobra"
 )
 
@@ -33,6 +34,7 @@ var bundleFlags = struct {
 	engineVersion string
 	output        string
 	architecture  string
+	withPlugins   bool
 }{}
 
 // bundleCmd represents the bundle command
@@ -68,10 +70,49 @@ If CONFIG_DIR is not specified, the current working directory is used.`,
 			logger.Fatal("cannot bundle a sealed distribution")
 		}
 
+		if bundleFlags.withPlugins && !engine.IsDockerEngine(engineType) {
+			logger.Fatal("the --with-plugins flag is only supported for the docker engine type")
+		}
+
 		version := engine.GetConfiguredVersion(engineType, bundleFlags.engineVersion, true)
 
-		bundle(&lib, version, configDir, getBundleDest(engineType))
+		var pluginFiles []string
+		if bundleFlags.withPlugins {
+			var err error
+			pluginFiles, err = bundlePlugins(engineType, version)
+			if err != nil {
+				logger.Fatal(err)
+			}
+		}
+
+		bundle(&lib, version, configDir, getBundleDest(engineType), pluginFiles)
 	},
+}
+
+// bundlePlugins installs any missing plugins configured in the current
+// configuration context (e.g. imposter-project.yaml) and returns the local
+// file paths of all configured plugins, for inclusion in the bundle.
+func bundlePlugins(engineType engine.EngineType, version string) ([]string, error) {
+	plugins := plugin.ConfiguredPlugins()
+	if len(plugins) == 0 {
+		logger.Info("no plugins configured - nothing to bundle")
+		return nil, nil
+	}
+
+	logger.Infof("bundling %d plugin(s): %v", len(plugins), plugins)
+	if _, err := plugin.EnsurePlugins(plugins, engineType, version, false); err != nil {
+		return nil, err
+	}
+
+	var pluginFiles []string
+	for _, pluginName := range plugins {
+		_, localPath, err := plugin.GetPluginLocalPath(pluginName, engineType, version)
+		if err != nil {
+			return nil, err
+		}
+		pluginFiles = append(pluginFiles, localPath)
+	}
+	return pluginFiles, nil
 }
 
 func init() {
@@ -79,6 +120,7 @@ func init() {
 	bundleCmd.Flags().StringVarP(&bundleFlags.engineType, "engine-type", "t", "", "Imposter engine type (valid: awslambda,docker,jvm)")
 	bundleCmd.Flags().StringVarP(&bundleFlags.engineVersion, "version", "v", "", "Imposter engine version, e.g. \"5.21.3\", \"4\" or \"5\" (latest of that engine line) or \"latest\" (default \"latest\")")
 	bundleCmd.Flags().StringVarP(&bundleFlags.architecture, "architecture", "a", awslambda.DefaultLambdaArch, "Target CPU architecture for the awslambda engine bundle (amd64 or arm64). Ignored by other engine types.")
+	bundleCmd.Flags().BoolVar(&bundleFlags.withPlugins, "with-plugins", false, "Include the plugins configured in the project configuration file in the bundle. Any missing plugins are installed first. Only supported for the docker engine type.")
 
 	_ = bundleCmd.MarkFlagRequired("engine-type")
 	registerEngineTypeCompletions(bundleCmd, engine.EngineTypeAwsLambda)
@@ -109,7 +151,7 @@ func getBundleDest(engineType engine.EngineType) string {
 	return dest
 }
 
-func bundle(lib *engine.EngineLibrary, version string, configDir string, dest string) {
+func bundle(lib *engine.EngineLibrary, version string, configDir string, dest string, pluginFiles []string) {
 	provider := (*lib).GetProvider(version)
 	if lambdaProv, ok := provider.(*awslambda.LambdaProvider); ok {
 		lambdaProv.Architecture = bundleFlags.architecture
@@ -121,7 +163,7 @@ func bundle(lib *engine.EngineLibrary, version string, configDir string, dest st
 		logger.Fatal(err)
 	}
 
-	err = provider.Bundle(configDir, dest)
+	err = provider.Bundle(configDir, dest, pluginFiles)
 	if err != nil {
 		logger.Fatal(err)
 	}

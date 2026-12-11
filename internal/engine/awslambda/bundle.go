@@ -27,7 +27,13 @@ import (
 	"strings"
 )
 
-func (p *LambdaProvider) Bundle(configDir string, dest string) error {
+func (p *LambdaProvider) Bundle(configDir string, dest string, pluginFiles []string) error {
+	if len(pluginFiles) > 0 {
+		// the Lambda engine flavours do not currently load external plugins
+		// from the deployment package - see imposter-project/imposter-go#140
+		return fmt.Errorf("plugins in the bundle are not supported for the awslambda engine type")
+	}
+
 	deploymentPackage, err := CreateDeploymentPackage(p.Version, configDir, p.Architecture)
 	if err != nil {
 		return fmt.Errorf("failed to create bundle: %v", err)

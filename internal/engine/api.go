@@ -126,7 +126,9 @@ type Provider interface {
 	// Bundle creates a single archive file containing the engine binary and
 	// configuration files. The archive is written to the specified destination.
 	// If the engine type is 'docker', destination should be a valid image name.
-	Bundle(configDir string, dest string) error
+	// pluginFiles contains absolute paths of plugin files to include in the
+	// bundle, if the engine type supports plugins. It may be empty.
+	Bundle(configDir string, dest string, pluginFiles []string) error
 }
 
 type EngineLibrary interface {
