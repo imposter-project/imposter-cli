@@ -81,7 +81,9 @@ func addFilesToTar(dir string, parentImage string, pluginFiles []string) (*bytes
 		}
 	}
 
-	err = addDockerfile(tarWriter, parentImage, len(pluginFiles) > 0)
+	if err := addDockerfile(tarWriter, parentImage, len(pluginFiles) > 0); err != nil {
+		return nil, err
+	}
 
 	tarWriter.Close()
 	return buf, nil
