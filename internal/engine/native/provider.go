@@ -133,7 +133,7 @@ func (p *Provider) Build(configDir string, startOptions engine.StartOptions) eng
 	return NewNativeMockEngine(configDir, startOptions, p)
 }
 
-func (p *Provider) Bundle(configDir string, dest string) error {
+func (p *Provider) Bundle(configDir string, dest string, pluginFiles []string) error {
 	// TODO: Implement if required
 	return fmt.Errorf("bundling not implemented for native engine")
 }
