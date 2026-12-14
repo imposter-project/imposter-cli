@@ -31,3 +31,15 @@ updates:
         patterns:
           - "github.com/spf13/cobra"
           - "github.com/spf13/viper"
+
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: "daily"
+    target-branch: "develop"
+    open-pull-requests-limit: 4
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
