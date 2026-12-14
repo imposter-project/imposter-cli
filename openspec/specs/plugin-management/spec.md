@@ -28,8 +28,8 @@ The CLI SHALL store plugins in a directory per engine version, `~/.imposter/plug
 - **AND** the user installs a plugin for any engine version
 - **THEN** the plugin file is written to `/opt/plugins`
 
-### Requirement: Plugin file naming and download source
-For all engine types other than `native`, the CLI SHALL download plugins from the `imposter-jvm-engine` GitHub release `v<engine version>` and store them as `imposter-plugin-<name>.jar`; a plugin name suffixed with `:zip` (or `:jar`) SHALL select that file extension instead, and any other `:` suffix SHALL be rejected with a `no matching plugin extension found` error. For the `native` engine type the CLI SHALL download `plugin-<name>_<os>_<arch>.zip` from the `imposter-go-plugins` GitHub release `v<engine version>`, extract it, and store the plugin as `plugin-<name>` (with an `.exe` suffix on Windows).
+### Requirement: JVM-format plugin files
+For all engine types other than `native`, the CLI SHALL download plugins from the `imposter-jvm-engine` GitHub release `v<engine version>` and store them as `imposter-plugin-<name>.jar`. A plugin name suffixed with `:zip` (or `:jar`) SHALL select that file extension instead, and any other `:` suffix SHALL be rejected with a `no matching plugin extension found` error.
 
 #### Scenario: JVM plugin with zip extension
 - **WHEN** the user runs `imposter plugin install -t docker -v 4.9.1 js-graal:zip`
@@ -39,13 +39,16 @@ For all engine types other than `native`, the CLI SHALL download plugins from th
 - **WHEN** the user runs `imposter plugin install -t docker test:invalidext`
 - **THEN** the CLI exits with an error stating that no matching plugin extension was found
 
+### Requirement: Native plugin files
+For the `native` engine type the CLI SHALL download `plugin-<name>_<os>_<arch>.zip` for the current platform from the `imposter-go-plugins` GitHub release `v<engine version>`, extract it, and store the plugin as `plugin-<name>` (with an `.exe` suffix on Windows).
+
 #### Scenario: Native plugin
 - **WHEN** the user runs `imposter plugin install -t native -v 5.21.3 swaggerui` on Linux
 - **THEN** the plugin archive for the current architecture is downloaded and extracted
 - **AND** the plugin is stored as `plugin-swaggerui` in the `5.21.3` plugin directory
 
 ### Requirement: Install named plugins
-The `imposter plugin install [PLUGIN_NAME...]` command SHALL install each named plugin for the engine version given by `--version`/`-v` (default `latest`, resolved to a concrete release). A plugin whose file already exists SHALL NOT be downloaded again. On success the CLI SHALL log the number of plugins installed. Unless `--save-default` is passed, the CLI SHALL print a note that the plugins were installed only for that engine version and have not been saved as default plugins, mentioning the `--save-default (-d)` flag.
+The `imposter plugin install [PLUGIN_NAME...]` command SHALL install each named plugin for the engine version given by `--version`/`-v` (default `latest`, resolved to a concrete release), skipping plugins whose file already exists, and SHALL log the number of plugins installed. Unless `--save-default` is passed, it SHALL print a note that the plugins are installed only for that engine version and are not saved as defaults.
 
 #### Scenario: Install a named plugin
 - **WHEN** the user runs `imposter plugin install -v 4.9.1 store-redis`
@@ -64,8 +67,8 @@ If downloading a plugin fails, for example because no such plugin exists in the 
 - **WHEN** the user runs `imposter plugin install -v 4.9.1 does-not-exist`
 - **THEN** the CLI exits with an error naming the plugin `does-not-exist` and reporting the download status code (such as 404)
 
-### Requirement: Saving and removing default plugins
-The CLI SHALL record default plugins in the top-level `plugins` list of `config.yaml` in the global CLI configuration directory (`~/.imposter`). `imposter plugin install --save-default`/`-d` SHALL, after installing the named plugins, add any not already present to that list without duplicates, preserving other settings in the file. `imposter plugin uninstall --remove-default`/`-d` SHALL remove the named plugins from that list. When the file is rewritten, any plugins under the deprecated `default.plugins` key SHALL be merged into `plugins` and the deprecated key emptied. Failure to update the default list SHALL be logged as a warning and SHALL NOT fail the command.
+### Requirement: Saving default plugins
+The CLI SHALL record default plugins in the top-level `plugins` list of `config.yaml` in the global CLI configuration directory (`~/.imposter`). `imposter plugin install --save-default`/`-d` SHALL, after installing the named plugins, add any not already in that list, preserving other settings in the file. Failure to update the list SHALL be logged as a warning and SHALL NOT fail the command.
 
 #### Scenario: Save a plugin as default
 - **WHEN** the user runs `imposter plugin install -d store-redis`
@@ -78,12 +81,15 @@ The CLI SHALL record default plugins in the top-level `plugins` list of `config.
 - **AND** the user runs `imposter plugin install -d store-redis`
 - **THEN** the default list is unchanged
 
+### Requirement: Removing default plugins
+`imposter plugin uninstall --remove-default`/`-d` SHALL remove the named plugins from the default `plugins` list in the global `config.yaml`. Whenever the default list is rewritten, plugins under the deprecated `default.plugins` key SHALL be merged into `plugins` and the deprecated key emptied.
+
 #### Scenario: Remove a plugin from defaults
 - **WHEN** the user runs `imposter plugin uninstall -d store-redis`
 - **THEN** `store-redis` is removed from the `plugins` list in `~/.imposter/config.yaml`
 
 ### Requirement: Install configured plugins
-When `imposter plugin install` is run without plugin names, the CLI SHALL install every plugin listed in the `plugins` setting of the CLI configuration (for example the global configuration file or the `IMPOSTER_PLUGINS` environment variable), together with any listed under the deprecated `default.plugins` key, which SHALL produce a deprecation warning. Entries containing commas SHALL be split into separate plugin names and duplicates SHALL be removed. If no plugins are configured, the CLI SHALL log `no plugins to install`.
+When `imposter plugin install` is run without plugin names, the CLI SHALL install every plugin in the `plugins` setting (for example from the global configuration file or the `IMPOSTER_PLUGINS` environment variable) and, with a deprecation warning, the `default.plugins` setting. Comma-separated entries SHALL be split and duplicates removed. If none are configured, it SHALL log `no plugins to install`.
 
 #### Scenario: Install configured plugins
 - **WHEN** the global configuration file lists `plugins: [store-redis]`
@@ -101,7 +107,7 @@ When `imposter plugin install` is run without plugin names, the CLI SHALL instal
 - **AND** the CLI warns that `default.plugins` is deprecated in favour of top-level `plugins`
 
 ### Requirement: Auto-install configured plugins on startup
-When `imposter up` starts a mock with the `--install-default-plugins` flag enabled (the default), the CLI SHALL install any missing configured plugins, including those listed in the `plugins` key of the mock directory's project configuration file, for the resolved engine version before starting the engine. This SHALL apply to the `docker`, `docker-distroless`, `jvm` and `native` engine types and SHALL NOT apply to `docker-all`, `unpacked` or `awslambda`. A failure to install a plugin SHALL stop the command with an error.
+When `imposter up` runs with `--install-default-plugins` enabled (the default), the CLI SHALL install any missing configured plugins, including the `plugins` of the mock directory's project configuration file, for the resolved engine version before starting the engine. This SHALL apply to the `docker`, `docker-distroless`, `jvm` and `native` engine types only, and an installation failure SHALL stop the command.
 
 #### Scenario: Missing plugin installed before start
 - **WHEN** `imposter-project.yaml` in the mock directory lists `plugins: [store-redis]`
@@ -130,7 +136,7 @@ The `imposter plugin uninstall PLUGIN_NAME...` command (aliases `rm` and `remove
 - **THEN** the CLI rejects the command because at least one argument is required
 
 ### Requirement: List installed plugins
-The `imposter plugin list` command (alias `ls`) SHALL print a table whose columns are headed `Type` and `Version`, with one row per installed plugin giving the plugin name in the first column and the engine version in the second. With `--version`/`-v` it SHALL list only plugins in that engine version's directory, using the value verbatim without alias resolution; otherwise it SHALL list plugins across every engine version directory. Only files matching the plugin naming format for the selected engine type SHALL be listed, and version directories that cannot be read SHALL be skipped.
+The `imposter plugin list` command (alias `ls`) SHALL print a table with columns headed `Type` and `Version`, one row per installed plugin, giving the plugin name and engine version. With `--version`/`-v` it SHALL list only that engine version's directory, using the value verbatim; otherwise it SHALL list every engine version directory. Only files in the selected engine type's plugin format SHALL be listed.
 
 #### Scenario: List plugins for all versions
 - **WHEN** `store-redis` is installed for engine versions `4.9.0` and `4.9.1`

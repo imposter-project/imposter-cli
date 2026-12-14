@@ -28,12 +28,18 @@ The `imposter version` command SHALL accept `--output-format`/`-o` with the valu
 - **THEN** the command terminates with an error stating `unsupported output format: xml`
 
 ### Requirement: Full version including engine
-When `--full` is passed, the `imposter version` command SHALL additionally report the engine for the selected engine type (`--engine-type`/`-t`, otherwise the configured engine type, defaulting to `docker`). It SHALL determine the engine version from the `version` setting (default `latest`) using only locally installed engines and without querying the releases API: `latest` SHALL select the highest installed version, a `4` or `5` alias SHALL select the highest installed version with that major version, and an exact version SHALL be used as given. It SHALL print that version as `imposter-engine` and the version string reported by running that engine as `engine-output`.
+When `--full` is passed, `imposter version` SHALL also report, for the selected engine type (`--engine-type`/`-t`, else the configured type, default `docker`), the engine version as `imposter-engine` and the version string reported by running that engine as `engine-output`. The engine version SHALL come from the `version` setting (default `latest`); `latest` and `4`/`5` aliases SHALL resolve to the highest matching locally installed engine, and an exact version SHALL be used as given.
 
 #### Scenario: Full output with an installed engine
 - **WHEN** JVM engine version `4.9.1` is installed and is the highest installed JVM version
 - **AND** the user runs `imposter version --full -t jvm` with no version configured
 - **THEN** the output lists `engine-output` (the version string reported by the engine, such as `4.9.1`), `imposter-cli <cli version>` and `imposter-engine 4.9.1`, each on its own line in that order
+
+#### Scenario: Aliases resolve to installed engines
+- **WHEN** native engine versions `5.20.0` and `5.21.3` are installed
+- **AND** the `version` setting is `latest` or `5`
+- **AND** the user runs `imposter version --full -t native`
+- **THEN** `imposter-engine` is reported as `5.21.3` without querying the releases API
 
 #### Scenario: Full JSON output
 - **WHEN** the user runs `imposter version --full -o json` and an engine is available
