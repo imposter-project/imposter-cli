@@ -1,0 +1,35 @@
+schema: spec-driven
+skillsScope: project
+
+# Project context
+# Build, test and code style conventions are in AGENTS.md; follow them rather
+# than restating them here.
+context: |
+  Write all artifacts in British English.
+  Follow AGENTS.md for build/test commands, code style and where documentation lives.
+  User-facing documentation belongs in the imposter-project/imposter docs repo
+  (published at docs.imposter.sh); tasks may link to it but must not duplicate
+  user docs in this repo's docs/ directory.
+  Do not edit CHANGELOG.md; it is maintained by the release process.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
