@@ -9,3 +9,6 @@ dist/
 # tools
 .tool-versions
 /.claude/*.local.json
+
+# OpenSpec tooling
+node_modules/
