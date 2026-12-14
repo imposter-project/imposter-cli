@@ -58,10 +58,8 @@ func (d *DockerMockEngine) startWithOptions(wg *sync.WaitGroup, options engine.S
 		logger.Fatal(err)
 	}
 
-	if !d.provider.Satisfied() {
-		if err := d.provider.Provide(engine.PullIfNotPresent); err != nil {
-			logger.Fatal(err)
-		}
+	if err := engine.EnsureProvided(d.provider, options.PullPolicy); err != nil {
+		logger.Fatal(err)
 	}
 
 	mockHash, containerLabels := generateMetadata(d, options)
@@ -337,11 +335,7 @@ func (d *DockerMockEngine) Restart(wg *sync.WaitGroup) {
 	wg.Add(1)
 	d.Stop(wg)
 
-	// don't pull again
-	restartOptions := d.options
-	restartOptions.PullPolicy = engine.PullSkip
-
-	d.startWithOptions(wg, restartOptions)
+	d.startWithOptions(wg, engine.RestartOptions(d.options))
 	wg.Done()
 }
 

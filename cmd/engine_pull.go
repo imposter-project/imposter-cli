@@ -35,12 +35,7 @@ var enginePullCmd = &cobra.Command{
 
 If version is not specified, it defaults to 'latest'.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		var pullPolicy engine.PullPolicy
-		if enginePullFlags.forcePull {
-			pullPolicy = engine.PullAlways
-		} else {
-			pullPolicy = engine.PullIfNotPresent
-		}
+		pullPolicy := resolvePullPolicy(enginePullFlags.forcePull)
 		engineType := engine.GetConfiguredTypeWithVersion(enginePullFlags.engineType, enginePullFlags.engineVersion)
 		version := engine.GetConfiguredVersion(engineType, enginePullFlags.engineVersion, pullPolicy != engine.PullAlways)
 		pull(version, engineType, pullPolicy)

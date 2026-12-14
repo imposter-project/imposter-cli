@@ -118,8 +118,7 @@ type EngineMetadata struct {
 }
 
 type Provider interface {
-	Satisfied() bool
-	Provide(policy PullPolicy) error
+	Provisioner
 	GetEngineType() EngineType
 	Build(configDir string, startOptions StartOptions) MockEngine
 
