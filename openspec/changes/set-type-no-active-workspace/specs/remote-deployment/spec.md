@@ -10,7 +10,7 @@ The `remote` subcommands SHALL operate on the active workspace of the directory 
 #### Scenario: Set remote type with no active workspace
 - **WHEN** the directory has no active workspace and the user runs `imposter remote set-type awslambda`
 - **THEN** the CLI exits with status 1 and a fatal error `failed to set remote type: no active workspace`
-- **AND** no workspace is created or modified
+- **AND** no workspace metadata file is created or modified
 
 #### Scenario: Explicit workspace directory
 - **WHEN** the user runs `imposter remote deploy -w /path/to/mocks`

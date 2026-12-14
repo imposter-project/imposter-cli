@@ -1,61 +1,59 @@
 package remote
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/imposter-project/imposter-cli/internal/workspace"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const testRemoteType = "test-remote"
 
-func init() {
+// registerTestRemote registers a stub remote type for the duration of a test.
+func registerTestRemote(t *testing.T) {
+	t.Helper()
 	Register(testRemoteType, func(dir string, w *workspace.Workspace) (Remote, error) {
 		return nil, nil
 	})
+	t.Cleanup(func() { delete(providers, testRemoteType) })
+}
+
+func workspaceMetadataPath(dir string) string {
+	return filepath.Join(dir, ".imposter", "workspaces.json")
 }
 
 func TestSaveActiveRemoteType_NoActiveWorkspace(t *testing.T) {
+	registerTestRemote(t)
 	dir := t.TempDir()
 
 	active, err := SaveActiveRemoteType(dir, testRemoteType)
-	if err == nil {
-		t.Fatalf("expected an error when there is no active workspace")
-	}
-	if err.Error() != "no active workspace" {
-		t.Errorf("unexpected error message: %s", err)
-	}
-	if active != nil {
-		t.Errorf("expected no workspace to be returned, got: %+v", active)
-	}
+	require.EqualError(t, err, "no active workspace")
+	assert.Nil(t, active)
+	assert.NoFileExists(t, workspaceMetadataPath(dir), "workspace metadata should not be written")
 }
 
 func TestSaveActiveRemoteType_ActiveWorkspace(t *testing.T) {
+	registerTestRemote(t)
 	dir := t.TempDir()
-	if _, err := workspace.New(dir, "example"); err != nil {
-		t.Fatalf("failed to create workspace: %s", err)
-	}
+	_, err := workspace.New(dir, "example")
+	require.NoError(t, err)
 
 	active, err := SaveActiveRemoteType(dir, testRemoteType)
-	if err != nil {
-		t.Fatalf("unexpected error: %s", err)
-	}
-	if active.Name != "example" {
-		t.Errorf("expected active workspace 'example', got: %s", active.Name)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, "example", active.Name)
 
 	reloaded, err := workspace.GetActive(dir)
-	if err != nil {
-		t.Fatalf("failed to reload active workspace: %s", err)
-	}
-	if reloaded.RemoteType != testRemoteType {
-		t.Errorf("expected persisted remote type %s, got: %s", testRemoteType, reloaded.RemoteType)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, testRemoteType, reloaded.RemoteType)
 }
 
 func TestSaveActiveRemoteType_UnsupportedType(t *testing.T) {
 	dir := t.TempDir()
 
-	if _, err := SaveActiveRemoteType(dir, "no-such-type"); err == nil {
-		t.Fatalf("expected an error for an unsupported remote type")
-	}
+	active, err := SaveActiveRemoteType(dir, "no-such-type")
+	require.EqualError(t, err, "unsupported remote type: no-such-type")
+	assert.Nil(t, active)
+	assert.NoFileExists(t, workspaceMetadataPath(dir), "workspace metadata should not be written")
 }
