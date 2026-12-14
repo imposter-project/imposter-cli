@@ -58,6 +58,8 @@ func SaveActiveRemoteType(dir string, remoteType string) (*workspace2.Workspace,
 	active, m, err := workspace2.GetActiveWithMetadata(dir)
 	if err != nil {
 		return nil, err
+	} else if active == nil {
+		return nil, fmt.Errorf("no active workspace")
 	}
 	active.RemoteType = remoteType
 	err = workspace2.SaveMetadata(dir, m)
