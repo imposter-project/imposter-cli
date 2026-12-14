@@ -72,7 +72,9 @@ func Execute() {
 }
 
 func init() {
-	cobra.OnInitialize(initConfig, initLogging)
+	// initLogging runs first so that messages logged whilst reading the
+	// config file honour an explicitly passed --log-level
+	cobra.OnInitialize(initLogging, initConfig)
 
 	// syntactic sugar to support common `<app> --version` usage
 	rootCmd.Flags().BoolVar(&rootFlags.printVersion, "version", false, "Print version information")

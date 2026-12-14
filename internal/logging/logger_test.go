@@ -58,6 +58,35 @@ func TestResolveLogLevel(t *testing.T) {
 			want:        "trace",
 		},
 		{
+			name:        "flag value is normalised",
+			flagValue:   " WARNING ",
+			flagChanged: true,
+			want:        "warn",
+		},
+		{
+			name:        "environment value is normalised",
+			logLevelEnv: " Info ",
+			want:        "info",
+		},
+		{
+			name:        "unrecognised environment value falls back to debug",
+			logLevelEnv: "verbose",
+			want:        "debug",
+		},
+		{
+			name:        "unrecognised flag value falls back to debug",
+			flagValue:   "verbose",
+			flagChanged: true,
+			logLevelEnv: "trace",
+			want:        "debug",
+		},
+		{
+			name:           "whitespace-only environment value is ignored",
+			logLevelEnv:    "   ",
+			cliLogLevelEnv: "error",
+			want:           "error",
+		},
+		{
 			name:        "empty flag value falls back to environment",
 			flagValue:   "",
 			flagChanged: true,
@@ -71,6 +100,26 @@ func TestResolveLogLevel(t *testing.T) {
 			t.Setenv("IMPOSTER_CLI_LOG_LEVEL", tt.cliLogLevelEnv)
 
 			require.Equal(t, tt.want, ResolveLogLevel(tt.flagValue, tt.flagChanged))
+		})
+	}
+}
+
+func TestNormaliseLogLevel(t *testing.T) {
+	tests := map[string]string{
+		"trace":   "trace",
+		"DEBUG":   "debug",
+		" info\n": "info",
+		"warn":    "warn",
+		"warning": "warn",
+		"Error":   "error",
+		"fatal":   "debug",
+		"panic":   "debug",
+		"verbose": "debug",
+		"":        "debug",
+	}
+	for input, want := range tests {
+		t.Run(input, func(t *testing.T) {
+			require.Equal(t, want, NormaliseLogLevel(input))
 		})
 	}
 }

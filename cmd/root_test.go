@@ -17,12 +17,17 @@ limitations under the License.
 package cmd
 
 import (
+	"bytes"
 	"io"
+	"os"
+	"path/filepath"
 	"testing"
 
-	"github.com/imposter-project/imposter-cli/internal/config"
 	"github.com/sirupsen/logrus"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
+
+	"github.com/imposter-project/imposter-cli/internal/config"
 )
 
 // resetLogLevelState restores the log level flag, logger and CLI config after
@@ -40,9 +45,12 @@ func resetLogLevelState(t *testing.T) {
 	})
 }
 
+// clearLogLevelFlag restores the log level flag to its declared default, as
+// if it had not been passed.
 func clearLogLevelFlag() {
-	rootFlags.logLevel = ""
-	rootCmd.PersistentFlags().Lookup("log-level").Changed = false
+	flag := rootCmd.PersistentFlags().Lookup("log-level")
+	_ = flag.Value.Set(flag.DefValue)
+	flag.Changed = false
 }
 
 func Test_initLogging(t *testing.T) {
@@ -70,6 +78,18 @@ func Test_initLogging(t *testing.T) {
 			logLevelEnv: "trace",
 			wantLevel:   logrus.WarnLevel,
 			wantConfig:  "WARN",
+		},
+		{
+			name:        "environment variable is normalised",
+			logLevelEnv: "warning",
+			wantLevel:   logrus.WarnLevel,
+			wantConfig:  "WARN",
+		},
+		{
+			name:        "unrecognised environment variable falls back to debug",
+			logLevelEnv: "verbose",
+			wantLevel:   logrus.DebugLevel,
+			wantConfig:  "DEBUG",
 		},
 		{
 			name:        "explicitly passed default value overrides environment variable",
@@ -134,4 +154,38 @@ func Test_rootCmd_logLevelFlagOverridesEnvironment(t *testing.T) {
 
 	require.Equal(t, logrus.InfoLevel, logger.GetLevel())
 	require.Equal(t, "INFO", config.Config.LogLevel)
+}
+
+func Test_rootCmd_logLevelFlagAppliesWhilstReadingConfig(t *testing.T) {
+	resetLogLevelState(t)
+	t.Setenv("LOG_LEVEL", "trace")
+	t.Setenv("IMPOSTER_CLI_LOG_LEVEL", "")
+
+	configFile := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(configFile, []byte("engine: docker\n"), 0644))
+
+	// start at the level main() would have set from LOG_LEVEL
+	logger.SetLevel(logrus.TraceLevel)
+	var logOutput bytes.Buffer
+	originalOutput := logger.Out
+	logger.SetOutput(&logOutput)
+
+	rootCmd.SetOut(io.Discard)
+	rootCmd.SetErr(io.Discard)
+	t.Cleanup(func() {
+		logger.SetOutput(originalOutput)
+		rootCmd.SetOut(nil)
+		rootCmd.SetErr(nil)
+		rootCmd.SetArgs(nil)
+		configFlag := rootCmd.PersistentFlags().Lookup("config")
+		_ = configFlag.Value.Set(configFlag.DefValue)
+		configFlag.Changed = false
+		viper.Reset()
+	})
+
+	rootCmd.SetArgs([]string{"help", "--config", configFile, "--log-level", "info"})
+	require.NoError(t, rootCmd.Execute())
+
+	require.Equal(t, configFile, viper.ConfigFileUsed(), "config file should have been read")
+	require.NotContains(t, logOutput.String(), "level=trace", "no trace messages should be logged when --log-level info is passed")
 }
