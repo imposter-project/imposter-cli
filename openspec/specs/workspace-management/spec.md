@@ -25,7 +25,7 @@ The CLI SHALL store workspace metadata as JSON in `.imposter/workspaces.json` wi
 - **AND** `.imposter/workspaces.json` records a workspace named `staging`
 
 ### Requirement: Create a workspace
-`imposter workspace new WORKSPACE_NAME` SHALL require exactly one argument and SHALL create a workspace with that name, logging `created workspace '<name>'`. Workspace names MUST match the pattern `[a-zA-Z0-9_-]+`; any other name SHALL cause a fatal error and no workspace SHALL be created. A newly created workspace SHALL have the remote type `mockscloud`. If a workspace with the given name already exists, the command SHALL succeed without creating a duplicate or modifying the existing workspace.
+`imposter workspace new WORKSPACE_NAME` SHALL require exactly one argument, SHALL create a workspace with that name and remote type `mockscloud`, and SHALL log `created workspace '<name>'`. Workspace names MUST match the pattern `[a-zA-Z0-9_-]+`; any other name SHALL cause a fatal error. If the named workspace already exists, the command SHALL succeed without creating a duplicate or modifying it.
 
 #### Scenario: Create a workspace
 - **WHEN** the user runs `imposter workspace new staging`

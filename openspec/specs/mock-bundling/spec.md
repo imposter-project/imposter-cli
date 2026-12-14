@@ -24,12 +24,15 @@ Before bundling, the CLI SHALL merge any project configuration file (`imposter-p
 - **WHEN** the configuration directory contains `imposter-project.yaml` with `version: 4.9.1` and no `-v` flag is given
 - **THEN** the bundle is created using engine version `4.9.1`
 
-### Requirement: Engine type selection
-The `-t`/`--engine-type` flag MUST be supplied; when it is omitted the CLI SHALL reject the command with a required-flag error. Bundling SHALL be supported for the `awslambda` engine type and the Docker engine types (`docker`, `docker-all`, `docker-distroless`). For any other engine type the CLI MUST exit with a fatal error without producing a bundle: the `unpacked` engine type SHALL fail with "cannot bundle a sealed distribution", the `jvm` engine type SHALL fail with "JVM engine does not support bundling", and the `native` engine type SHALL fail because bundling is not implemented for it.
+### Requirement: Engine type flag is required
+The `-t`/`--engine-type` flag MUST be supplied; when it is omitted the CLI SHALL reject the command with a required-flag error and SHALL NOT create a bundle.
 
 #### Scenario: Engine type omitted
 - **WHEN** the user runs `imposter bundle` without `-t`
 - **THEN** the command fails with an error stating that the `engine-type` flag is required
+
+### Requirement: Supported engine types
+Bundling SHALL be supported for the `awslambda` engine type and the Docker engine types (`docker`, `docker-all`, `docker-distroless`). For any other engine type the CLI MUST exit with a fatal error without producing a bundle: `unpacked` SHALL fail with "cannot bundle a sealed distribution", `jvm` SHALL fail with "JVM engine does not support bundling", and `native` SHALL fail because bundling is not implemented for it.
 
 #### Scenario: Sealed distribution
 - **WHEN** the user runs `imposter bundle -t unpacked`
@@ -46,24 +49,42 @@ The CLI SHALL accept a `-v`/`--version` flag selecting the engine version to bun
 - **WHEN** the user runs `imposter bundle -t docker -v 4.9.1`
 - **THEN** the bundle is built from engine version `4.9.1`
 
-### Requirement: Output destination
-The `-o`/`--output` flag SHALL set the bundle destination. For the Docker engine types the destination MUST be a valid image name (with optional tag); for the `awslambda` engine type it MUST be a path to a writeable file. When `-o` is omitted the CLI SHALL generate a destination: `imposter-bundle:<timestamp>` (timestamp formatted as `YYYYMMDDhhmmss`) for the Docker engine types, or a file named `imposter-bundle-<random>.zip` in the system temporary directory otherwise. On success the CLI SHALL log the engine type and the destination of the created bundle.
+### Requirement: Explicit output destination
+The `-o`/`--output` flag SHALL set the bundle destination. For the Docker engine types the destination MUST be a valid image name (with optional tag); for the `awslambda` engine type it MUST be a path to a writeable file. On success the CLI SHALL log the engine type and the destination of the created bundle.
+
+#### Scenario: Explicit Lambda output file
+- **WHEN** the user runs `imposter bundle -t awslambda -o /tmp/mock.zip`
+- **THEN** the deployment package is written to `/tmp/mock.zip`
+- **AND** the CLI logs `created awslambda bundle: /tmp/mock.zip`
+
+### Requirement: Generated output destination
+When `-o` is omitted the CLI SHALL generate a destination: `imposter-bundle:<timestamp>` (timestamp formatted as `YYYYMMDDhhmmss`) for the Docker engine types, or a file named `imposter-bundle-<random>.zip` in the system temporary directory otherwise.
 
 #### Scenario: Generated Docker image name
 - **WHEN** the user runs `imposter bundle -t docker` without `-o`
 - **THEN** an image tagged `imposter-bundle:<timestamp>` is built
 - **AND** the CLI logs `created docker bundle: imposter-bundle:<timestamp>`
 
-#### Scenario: Explicit Lambda output file
-- **WHEN** the user runs `imposter bundle -t awslambda -o /tmp/mock.zip`
-- **THEN** the deployment package is written to `/tmp/mock.zip`
+#### Scenario: Generated Lambda file name
+- **WHEN** the user runs `imposter bundle -t awslambda` without `-o`
+- **THEN** the deployment package is written to a new `imposter-bundle-<random>.zip` file in the system temporary directory
 
 ### Requirement: AWS Lambda deployment package
-For the `awslambda` engine type the CLI SHALL write a ZIP file containing the Lambda engine binary for the selected version together with the configuration files, placed under a `config/` directory within the ZIP. Only regular, non-hidden files at the top level of the configuration directory SHALL be included; subdirectories are not included. For engine versions in the 5.x line the native (imposter-go) Lambda binary SHALL be used, packaged as an executable `bootstrap` entry; otherwise the JVM engine Lambda package SHALL be used. If the destination file already exists, the CLI MUST fail with an error and SHALL NOT overwrite it.
+For the `awslambda` engine type the CLI SHALL write a ZIP file containing the Lambda engine binary for the selected version together with the configuration files, placed under a `config/` directory within the ZIP. Only regular, non-hidden files at the top level of the configuration directory SHALL be included; subdirectories SHALL NOT be included.
 
 #### Scenario: Configuration files placed under config/
 - **WHEN** the user bundles a directory containing `pet-config.yaml` and `pets.json` with `-t awslambda`
 - **THEN** the resulting ZIP contains `config/pet-config.yaml` and `config/pets.json` alongside the engine binary
+
+### Requirement: AWS Lambda engine flavour
+For engine versions in the 5.x line the `awslambda` bundle SHALL contain the native (imposter-go) Linux binary packaged as an executable `bootstrap` entry; for other versions it SHALL be based on the JVM engine's AWS Lambda package.
+
+#### Scenario: Native engine version
+- **WHEN** the user runs `imposter bundle -t awslambda -v 5`
+- **THEN** the ZIP contains an executable `bootstrap` entry holding the imposter-go binary
+
+### Requirement: Existing Lambda bundle file is not overwritten
+If the destination file for an `awslambda` bundle already exists, the CLI MUST fail with an error stating that the destination bundle file already exists and SHALL NOT overwrite it.
 
 #### Scenario: Existing destination file
 - **WHEN** the user runs `imposter bundle -t awslambda -o existing.zip` and `existing.zip` already exists
@@ -82,24 +103,37 @@ The `-a`/`--architecture` flag SHALL select the target CPU architecture for the 
 - **THEN** the package contains the `arm64` Linux imposter-go binary
 
 ### Requirement: Docker image bundle
-For the Docker engine types the CLI SHALL build a Docker image, tagged with the destination name, that is based on the engine image for the selected engine type and version, pulling that base image if it is not already present. The configuration directory's regular, non-hidden top-level files SHALL be copied into `/opt/imposter/config` in the image, and the image SHALL carry the label `builtwith=imposter-cli`. Docker build output SHALL be streamed to standard output, and a build failure MUST cause the command to exit with a fatal error.
+For the Docker engine types the CLI SHALL build a Docker image, tagged with the destination name, based on the engine image for the selected engine type and version, pulling that base image if it is not already present. The configuration directory's regular, non-hidden top-level files SHALL be copied into `/opt/imposter/config` in the image, and the image SHALL carry the label `builtwith=imposter-cli`.
 
 #### Scenario: Build a Docker bundle
 - **WHEN** the user runs `imposter bundle -t docker -o my-mock:1.0` in a configuration directory
 - **THEN** a Docker image `my-mock:1.0` is built from the Imposter engine image with the configuration files in `/opt/imposter/config`
 
-### Requirement: Bundling plugins
-The `--with-plugins` flag SHALL include the plugins configured in the current configuration context (the top-level `plugins` list, plus the deprecated `default.plugins` list, from the global and project configuration) in the bundle. It MUST only be accepted for the Docker engine types; for any other engine type the CLI SHALL exit with a fatal error stating that the flag is only supported for the docker engine type. Any configured plugin not yet installed for the selected engine version SHALL be installed before the image is built, and the plugin files SHALL be copied into `/opt/imposter/plugins` in the image. When no plugins are configured the CLI SHALL log that there is nothing to bundle and SHALL build the image without plugins. Plugin installation details are described in the plugin-management capability.
+### Requirement: Docker build output and failure
+The CLI SHALL stream the Docker build output to standard output while building a Docker bundle, and a build failure MUST cause the command to exit with a fatal error.
+
+#### Scenario: Build failure
+- **WHEN** the Docker image build reports an error
+- **THEN** the CLI exits with a fatal error containing the build error
+
+### Requirement: Plugins flag restricted to Docker
+The `--with-plugins` flag MUST only be accepted for the Docker engine types; for any other engine type the CLI SHALL exit with a fatal error stating that the flag is only supported for the docker engine type, without creating a bundle.
+
+#### Scenario: Plugins requested for a non-Docker engine
+- **WHEN** the user runs `imposter bundle -t awslambda --with-plugins`
+- **THEN** the CLI exits with a fatal error containing "only supported for the docker engine type"
+- **AND** no bundle is created
+
+### Requirement: Bundling configured plugins
+With `--with-plugins`, the CLI SHALL include the plugins configured in the current configuration context (the `plugins` list, and the deprecated `default.plugins` list, from the global and project configuration). Configured plugins not yet installed for the selected engine version SHALL be installed first (see plugin-management), and the plugin files SHALL be copied into `/opt/imposter/plugins` in the image.
 
 #### Scenario: Plugins included in Docker image
 - **WHEN** `imposter-project.yaml` lists `plugins: [store-redis]` and the user runs `imposter bundle -t docker --with-plugins`
 - **THEN** the `store-redis` plugin is installed if missing
 - **AND** its plugin file is copied into `/opt/imposter/plugins` in the built image
 
-#### Scenario: Plugins requested for a non-Docker engine
-- **WHEN** the user runs `imposter bundle -t awslambda --with-plugins`
-- **THEN** the CLI exits with a fatal error containing "only supported for the docker engine type"
-- **AND** no bundle is created
+### Requirement: Bundling with no plugins configured
+When `--with-plugins` is given but no plugins are configured, the CLI SHALL log that there is nothing to bundle and SHALL build the image without plugins.
 
 #### Scenario: No plugins configured
 - **WHEN** no plugins are configured and the user runs `imposter bundle -t docker --with-plugins`
