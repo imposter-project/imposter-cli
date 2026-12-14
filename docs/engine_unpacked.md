@@ -40,7 +40,7 @@ jvm:
 If you don't want to set your user defaults you can set the following environment variables:
 
     IMPOSTER_ENGINE=unpacked
-    IMPOSTER_JVM_DISTRO_DIR=/path/to/distro
+    IMPOSTER_JVM_DISTRODIR=/path/to/distro
 
 ### Command line argument
 
