@@ -39,10 +39,12 @@ func EnsurePlugins(plugins []string, engineType engine.EngineType, version strin
 	return len(plugins), nil
 }
 
-// EnsureConfiguredPlugins collects the plugins from both the global CLI
+// ConfiguredPlugins collects the plugin names from both the global CLI
 // config, as well those within the current configuration context, such
-// as config files within the working directory
-func EnsureConfiguredPlugins(engineType engine.EngineType, version string) (int, error) {
+// as config files within the working directory. The top-level 'plugins'
+// key and the deprecated 'default.plugins' key are merged, and the
+// resulting names are deduplicated.
+func ConfiguredPlugins() []string {
 	// this includes the config from the current configuration context,
 	// not just the global CLI config file, so it includes any
 	// configuration in the working directory
@@ -66,7 +68,14 @@ func EnsureConfiguredPlugins(engineType engine.EngineType, version string) (int,
 	plugins = stringutil.Unique(expanded)
 
 	logger.Tracef("found %d configured plugin(s): %v", len(plugins), plugins)
-	return EnsurePlugins(plugins, engineType, version, false)
+	return plugins
+}
+
+// EnsureConfiguredPlugins installs the plugins from both the global CLI
+// config, as well those within the current configuration context, such
+// as config files within the working directory
+func EnsureConfiguredPlugins(engineType engine.EngineType, version string) (int, error) {
+	return EnsurePlugins(ConfiguredPlugins(), engineType, version, false)
 }
 
 func EnsurePlugin(pluginName string, engineType engine.EngineType, version string) error {

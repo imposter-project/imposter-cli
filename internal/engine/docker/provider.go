@@ -63,8 +63,10 @@ func buildEngine(engineType engine.EngineType, configDir string, options engine.
 
 // Bundle implements the Docker engine steps to create a mock bundle.
 // destFile is interpreted as the image tag.
-func (d *EngineImageProvider) Bundle(configDir string, dest string) error {
-	buf, err := addFilesToTar(configDir, d.imageAndTag)
+// pluginFiles contains absolute paths of plugin files to include in the
+// image, if any.
+func (d *EngineImageProvider) Bundle(configDir string, dest string, pluginFiles []string) error {
+	buf, err := addFilesToTar(configDir, d.imageAndTag, pluginFiles)
 	if err != nil {
 		return fmt.Errorf("error adding files to build context: %v", err)
 	}

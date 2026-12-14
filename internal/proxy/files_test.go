@@ -17,12 +17,14 @@ limitations under the License.
 package proxy
 
 import (
-	"github.com/sirupsen/logrus"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"testing"
+
+	"github.com/sirupsen/logrus"
 )
 
 func init() {
@@ -36,6 +38,15 @@ func Test_generateRespFileName(t *testing.T) {
 	}
 	rootUrl, _ := url.Parse("https://example.com")
 	nestedUrl, _ := url.Parse("https://example.com/a/b.txt")
+
+	// the extension chosen for a content type is platform-dependent, as
+	// mime.ExtensionsByType consults the host MIME database, so derive
+	// the expected value from the same source
+	htmlExts, err := mime.ExtensionsByType("text/html")
+	if err != nil || len(htmlExts) == 0 {
+		panic("no file extensions known for content type text/html")
+	}
+	htmlExt := htmlExts[0]
 
 	type args struct {
 		upstreamHost string
@@ -108,7 +119,7 @@ func Test_generateRespFileName(t *testing.T) {
 					},
 				},
 			},
-			wantRespFile: path.Join(outputDir, "GET-index.ehtml"),
+			wantRespFile: path.Join(outputDir, "GET-index"+htmlExt),
 			wantErr:      false,
 		},
 		{

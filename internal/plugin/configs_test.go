@@ -5,6 +5,7 @@ import (
 	"github.com/imposter-project/imposter-cli/internal/engine"
 	"github.com/spf13/viper"
 	"os"
+	"reflect"
 	"testing"
 )
 
@@ -138,5 +139,69 @@ func TestEnsureConfiguredPlugins_BothKeys(t *testing.T) {
 	}
 	if count != 1 {
 		t.Errorf("EnsureConfiguredPlugins() count = %v, expected 1 (merged and deduplicated)", count)
+	}
+}
+
+func TestConfiguredPlugins(t *testing.T) {
+	configDir, err := os.MkdirTemp(os.TempDir(), "imposter-plugin-configured-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(configDir)
+	config.DirPath = configDir
+
+	tests := []struct {
+		name              string
+		configuredPlugins []string
+		deprecatedPlugins []string
+		expected          []string
+	}{
+		{
+			name:     "no configured plugins",
+			expected: nil,
+		},
+		{
+			name:              "single configured plugin",
+			configuredPlugins: []string{"store-redis"},
+			expected:          []string{"store-redis"},
+		},
+		{
+			name:              "comma-separated values are expanded",
+			configuredPlugins: []string{"store-redis,store-dynamodb"},
+			expected:          []string{"store-redis", "store-dynamodb"},
+		},
+		{
+			name:              "duplicates are removed",
+			configuredPlugins: []string{"store-redis", "store-redis"},
+			expected:          []string{"store-redis"},
+		},
+		{
+			name:              "deprecated key is merged",
+			configuredPlugins: []string{"store-redis"},
+			deprecatedPlugins: []string{"store-dynamodb"},
+			expected:          []string{"store-redis", "store-dynamodb"},
+		},
+		{
+			name:              "deprecated key and plugins key are deduplicated together",
+			configuredPlugins: []string{"store-redis"},
+			deprecatedPlugins: []string{"store-redis"},
+			expected:          []string{"store-redis"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			viper.Set(pluginsConfigKey, tt.configuredPlugins)
+			viper.Set(defaultPluginsConfigKey, tt.deprecatedPlugins)
+			defer func() {
+				viper.Set(pluginsConfigKey, nil)
+				viper.Set(defaultPluginsConfigKey, nil)
+			}()
+
+			plugins := ConfiguredPlugins()
+			if !reflect.DeepEqual(plugins, tt.expected) {
+				t.Errorf("ConfiguredPlugins() = %v, want %v", plugins, tt.expected)
+			}
+		})
 	}
 }
