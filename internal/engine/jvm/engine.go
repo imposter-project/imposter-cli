@@ -41,6 +41,9 @@ func (j *JvmMockEngine) startWithOptions(wg *sync.WaitGroup, options engine.Star
 	if len(options.DirMounts) > 0 {
 		logger.Warnf("JVM engine does not support directory mounts - these will be ignored")
 	}
+	if err := engine.EnsureProvided(*j.provider, options.PullPolicy); err != nil {
+		logger.Fatal(err)
+	}
 
 	args := []string{
 		"--configDir=" + j.configDir,
@@ -163,11 +166,7 @@ func (j *JvmMockEngine) Restart(wg *sync.WaitGroup) {
 	wg.Add(1)
 	j.Stop(wg)
 
-	// don't pull again
-	restartOptions := j.options
-	restartOptions.PullPolicy = engine.PullSkip
-
-	j.startWithOptions(wg, restartOptions)
+	j.startWithOptions(wg, engine.RestartOptions(j.options))
 	wg.Done()
 }
 
