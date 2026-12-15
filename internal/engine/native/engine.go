@@ -45,6 +45,10 @@ func (g *NativeMockEngine) startWithOptions(wg *sync.WaitGroup, options engine.S
 	if len(options.DirMounts) > 0 {
 		logger.Warnf("native engine does not support directory mounts - these will be ignored")
 	}
+	if err := engine.EnsureProvided(g.provider, options.PullPolicy); err != nil {
+		logger.Errorf("failed to provide native mock engine: %v", err)
+		return false
+	}
 	env := g.buildEnv(options)
 	command := (*g.provider).GetStartCommand([]string{}, env)
 	if options.IsDetached() {
@@ -163,11 +167,7 @@ func (g *NativeMockEngine) Restart(wg *sync.WaitGroup) {
 	wg.Add(1)
 	g.Stop(wg)
 
-	// don't pull again
-	restartOptions := g.options
-	restartOptions.PullPolicy = engine.PullSkip
-
-	g.startWithOptions(wg, restartOptions)
+	g.startWithOptions(wg, engine.RestartOptions(g.options))
 	wg.Done()
 }
 

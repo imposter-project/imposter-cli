@@ -156,3 +156,13 @@ func Test_printDetachSummary(t *testing.T) {
 		assert.NoFileExists(t, path)
 	})
 }
+
+func Test_resolvePullPolicy(t *testing.T) {
+	t.Run("--pull forces the engine to be pulled", func(t *testing.T) {
+		assert.Equal(t, engine.PullAlways, resolvePullPolicy(true))
+	})
+
+	t.Run("without --pull the engine is pulled only if not present", func(t *testing.T) {
+		assert.Equal(t, engine.PullIfNotPresent, resolvePullPolicy(false))
+	})
+}
