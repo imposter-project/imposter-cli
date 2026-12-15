@@ -42,7 +42,7 @@ func TestGetPluginRemoteFileName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := getPluginRemoteFileName(tt.engineType, tt.pluginName)
+			got, err := getPluginRemoteFileName(tt.engineType, tt.pluginName, HostPlatform())
 			if (err != nil) != tt.wantErr {
 				t.Errorf("getPluginRemoteFileName() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -117,7 +117,7 @@ func TestGetPluginFileNameErrorCases(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := getPluginFileName(tt.engineType, tt.pluginName, tt.remote)
+			_, err := getPluginFileName(tt.engineType, tt.pluginName, tt.remote, HostPlatform())
 			if (err != nil) != tt.expectError {
 				t.Errorf("getPluginFileName() error = %v, expectError %v", err, tt.expectError)
 			}
@@ -172,7 +172,7 @@ func TestDownloadPluginDirectly(t *testing.T) {
 
 	// Test downloading a plugin with a version that doesn't exist to test error handling
 	// This will timeout on download, so we expect an error
-	err = downloadPlugin(engine.EngineTypeDockerCore, "non-existent-plugin", "0.0.0")
+	err = downloadPlugin(engine.EngineTypeDockerCore, "non-existent-plugin", "0.0.0", HostPlatform())
 	if err == nil {
 		t.Error("downloadPlugin() should have failed for non-existent plugin and version")
 	}

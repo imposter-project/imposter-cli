@@ -1,6 +1,7 @@
 package library
 
 import (
+	"errors"
 	"fmt"
 	"github.com/imposter-project/imposter-cli/internal/compression"
 	"github.com/imposter-project/imposter-cli/internal/fileutil"
@@ -9,6 +10,11 @@ import (
 	"os"
 	"path"
 )
+
+// ErrNotFound is returned, wrapped in the error chain, when a download
+// fails because the remote file does not exist (HTTP 404). Callers use
+// errors.Is to distinguish a missing artefact from transient failures.
+var ErrNotFound = errors.New("not found")
 
 type DownloadConfig struct {
 	latestBaseUrlTemplate    string
@@ -62,6 +68,9 @@ func DownloadBinaryWithConfig(
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return fmt.Errorf("error downloading from: %v: status code: %d: %w", url, resp.StatusCode, ErrNotFound)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("error downloading from: %v: status code: %d", url, resp.StatusCode)
 	}

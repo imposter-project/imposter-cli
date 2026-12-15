@@ -4,9 +4,14 @@ import (
 	"fmt"
 	"github.com/imposter-project/imposter-cli/internal/engine"
 	"os"
+	"path/filepath"
 )
 
 // List returns a list of available plugins for the specified engine type and version.
+//
+// Plugin files cached in platform-scoped subdirectories (downloaded for
+// cross-platform bundling, e.g. Linux binaries for AWS Lambda packages)
+// are included as well, deduplicated by plugin name.
 func List(engineType engine.EngineType, version string) ([]PluginMetadata, error) {
 	pluginDir, err := getFullPluginDir(version)
 	if err != nil {
@@ -22,20 +27,43 @@ func List(engineType engine.EngineType, version string) ([]PluginMetadata, error
 	}
 
 	var available []PluginMetadata
-	for _, file := range files {
-		if file.IsDir() {
-			continue
+	seen := make(map[string]bool)
+	appendPlugin := func(pluginName string) {
+		if seen[pluginName] {
+			return
 		}
-		validPlugin, pluginName := isValidPluginFile(file.Name(), engineType)
-		if !validPlugin {
-			logger.Tracef("ignoring file: %s, not a valid plugin file", file.Name())
-			continue
-		}
+		seen[pluginName] = true
 		available = append(available, PluginMetadata{
 			Name:       pluginName,
 			EngineType: engineType,
 			Version:    version,
 		})
+	}
+
+	for _, file := range files {
+		if file.IsDir() {
+			// platform-scoped cache directory, e.g. linux_arm64
+			nestedDir := filepath.Join(pluginDir, file.Name())
+			nestedFiles, err := os.ReadDir(nestedDir)
+			if err != nil {
+				logger.Tracef("ignoring subdirectory: %s, cannot read: %v", nestedDir, err)
+				continue
+			}
+			for _, nestedFile := range nestedFiles {
+				if nestedFile.IsDir() {
+					continue
+				}
+				if validPlugin, pluginName := isValidPluginFile(nestedFile.Name(), engineType); validPlugin {
+					appendPlugin(pluginName)
+				}
+			}
+			continue
+		}
+		if validPlugin, pluginName := isValidPluginFile(file.Name(), engineType); validPlugin {
+			appendPlugin(pluginName)
+		} else {
+			logger.Tracef("ignoring file: %s, not a valid plugin file", file.Name())
+		}
 	}
 	return available, nil
 }
