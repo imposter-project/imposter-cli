@@ -14,6 +14,10 @@ func List(engineType engine.EngineType, version string) ([]PluginMetadata, error
 	}
 	files, err := os.ReadDir(pluginDir)
 	if err != nil {
+		if os.IsNotExist(err) {
+			// no plugins have been installed for this version yet
+			return nil, nil
+		}
 		return nil, fmt.Errorf("error reading plugin directory: %v: %v", pluginDir, err)
 	}
 
