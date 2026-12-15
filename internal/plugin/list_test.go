@@ -3,6 +3,7 @@ package plugin
 import (
 	"github.com/imposter-project/imposter-cli/internal/config"
 	"github.com/imposter-project/imposter-cli/internal/engine"
+	"github.com/spf13/viper"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -19,6 +20,10 @@ func TestList(t *testing.T) {
 	config.DirPath = configDir
 
 	version := "4.9.1"
+
+	// isolate from any base dir left in the shared viper state by other tests
+	viper.Set("plugin.baseDir", filepath.Join(configDir, "plugins"))
+	defer viper.Set("plugin.baseDir", nil)
 
 	// Set up isolated config directory
 	oldDirPath := config.DirPath
@@ -220,5 +225,28 @@ func TestListVersionDirs(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestList_MissingPluginDir(t *testing.T) {
+	configDir, err := os.MkdirTemp(os.TempDir(), "imposter-plugin-list-missing-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(configDir)
+	config.DirPath = configDir
+	defer func() { config.DirPath = "" }()
+
+	// isolate from any base dir left in the shared viper state by other tests
+	viper.Set("plugin.baseDir", filepath.Join(configDir, "plugins"))
+	defer viper.Set("plugin.baseDir", nil)
+
+	// a version that has never had plugins installed has no directory at all
+	plugins, err := List(engine.EngineTypeDockerCore, "0.0.0-not-installed")
+	if err != nil {
+		t.Fatalf("expected no error listing an uninstalled version, got: %v", err)
+	}
+	if len(plugins) != 0 {
+		t.Fatalf("expected no plugins, got: %v", plugins)
 	}
 }
