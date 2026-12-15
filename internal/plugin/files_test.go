@@ -295,3 +295,44 @@ func Test_isValidPluginFile(t *testing.T) {
 		})
 	}
 }
+
+func TestValidatePluginName(t *testing.T) {
+	valid := []string{"swaggerui", "store-redis", "fake-data", "wsdlweb", "abc123"}
+	for _, name := range valid {
+		if err := validatePluginName(name); err != nil {
+			t.Errorf("expected %q to be valid, got: %v", name, err)
+		}
+	}
+
+	invalid := []string{"", "a/b", "..", "../evil", "a/../b", `a\b`, "plug in", "swaggerui:", ".hidden", "emoji🚀"}
+	for _, name := range invalid {
+		if err := validatePluginName(name); err == nil {
+			t.Errorf("expected %q to be rejected", name)
+		}
+	}
+}
+
+func TestGetPluginFileName_RejectsUnsafeNames(t *testing.T) {
+	for _, name := range []string{"../../evil", "a/b", ""} {
+		if _, err := getPluginFileName(engine.EngineTypeNative, name, false); err == nil {
+			t.Errorf("expected native local name for %q to be rejected", name)
+		}
+		if _, err := getPluginFileName(engine.EngineTypeNative, name, true); err == nil {
+			t.Errorf("expected native remote name for %q to be rejected", name)
+		}
+	}
+
+	// the colon suffix format must still work for multi-extension engine types
+	fileName, err := getPluginFileName(engine.EngineTypeDockerCore, "js-graal:zip", false)
+	if err != nil {
+		t.Fatalf("expected js-graal:zip to be accepted, got: %v", err)
+	}
+	if fileName != "imposter-plugin-js-graal.zip" {
+		t.Errorf("unexpected file name: %s", fileName)
+	}
+
+	// unsafe names with a colon suffix are rejected too
+	if _, err := getPluginFileName(engine.EngineTypeDockerCore, "../evil:zip", false); err == nil {
+		t.Error("expected ../evil:zip to be rejected")
+	}
+}

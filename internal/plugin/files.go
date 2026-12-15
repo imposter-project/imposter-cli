@@ -83,6 +83,22 @@ func isValidPluginFile(candidateFilePath string, engineType engine.EngineType) (
 	return false, ""
 }
 
+// validPluginNamePattern constrains plugin names to a safe character set.
+// It matches the pattern used to recognise installed plugin files, and
+// prevents names sourced from configuration from escaping the plugin
+// directory via path separators or '..' when interpolated into file
+// paths and download URLs.
+var validPluginNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+// validatePluginName rejects plugin names that would yield unsafe local
+// file paths or remote URLs.
+func validatePluginName(pluginName string) error {
+	if !validPluginNamePattern.MatchString(pluginName) {
+		return fmt.Errorf("invalid plugin name: %s (must match %s)", pluginName, validPluginNamePattern.String())
+	}
+	return nil
+}
+
 // getPluginFileName returns the plugin file name based on the engine type and plugin name.
 func getPluginFileName(engineType engine.EngineType, pluginName string, remote bool) (string, error) {
 	pluginConfig := determinePluginConfig(engineType)
@@ -91,6 +107,9 @@ func getPluginFileName(engineType engine.EngineType, pluginName string, remote b
 		return "", fmt.Errorf("plugin extensions not specified for engine type: %s", string(engineType))
 
 	case 1:
+		if err := validatePluginName(pluginName); err != nil {
+			return "", err
+		}
 		fileName := buildPluginFileName(pluginConfig, pluginName, pluginConfig.extensions[0], remote)
 		return fileName, nil
 
@@ -104,6 +123,9 @@ func getPluginFileName(engineType engine.EngineType, pluginName string, remote b
 				extAsSuffix := ":" + ext[1:]
 				if strings.HasSuffix(pluginName, extAsSuffix) {
 					trimmedPluginName := strings.TrimSuffix(pluginName, extAsSuffix)
+					if err := validatePluginName(trimmedPluginName); err != nil {
+						return "", err
+					}
 					fileName := buildPluginFileName(pluginConfig, trimmedPluginName, ext, remote)
 					return fileName, nil
 				}
@@ -112,6 +134,9 @@ func getPluginFileName(engineType engine.EngineType, pluginName string, remote b
 
 		} else {
 			// use the default extension
+			if err := validatePluginName(pluginName); err != nil {
+				return "", err
+			}
 			fileName := buildPluginFileName(pluginConfig, pluginName, pluginConfig.extensions[0], remote)
 			return fileName, nil
 		}
