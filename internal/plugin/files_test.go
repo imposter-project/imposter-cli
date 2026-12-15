@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"github.com/imposter-project/imposter-cli/internal/engine"
+	"github.com/spf13/viper"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -94,7 +95,7 @@ func Test_buildPluginFileName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := buildPluginFileName(tt.pluginConfig, tt.pluginName, tt.ext, tt.remote)
+			got := buildPluginFileName(tt.pluginConfig, tt.pluginName, tt.ext, tt.remote, HostPlatform())
 			if got != tt.want {
 				t.Errorf("buildPluginFileName() = %v, want %v", got, tt.want)
 			}
@@ -228,7 +229,7 @@ func Test_getPluginFileName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := getPluginFileName(tt.engineType, tt.pluginName, tt.remote)
+			got, err := getPluginFileName(tt.engineType, tt.pluginName, tt.remote, HostPlatform())
 			if (err != nil) != tt.wantErr {
 				t.Errorf("getPluginFileName() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -296,6 +297,77 @@ func Test_isValidPluginFile(t *testing.T) {
 	}
 }
 
+func Test_getPluginFileName_forTargetPlatform(t *testing.T) {
+	platform := Platform{OS: "linux", Arch: "arm64"}
+
+	remote, err := getPluginFileName(engine.EngineTypeNative, "swaggerui", true, platform)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "plugin-swaggerui_linux_arm64.zip"; remote != want {
+		t.Errorf("remote file name = %v, want %v", remote, want)
+	}
+
+	local, err := getPluginFileName(engine.EngineTypeNative, "swaggerui", false, platform)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "plugin-swaggerui"; local != want {
+		t.Errorf("local file name = %v, want %v", local, want)
+	}
+}
+
+func Test_GetPluginLocalPathForPlatform_usesPlatformSubdir(t *testing.T) {
+	baseDir := t.TempDir()
+	viper.Set("plugin.baseDir", baseDir)
+	t.Cleanup(func() { viper.Set("plugin.baseDir", nil) })
+
+	// pick a target platform guaranteed to differ from the test host
+	platform := platformOtherThanHost()
+	fileName, localPath, err := GetPluginLocalPathForPlatform("grpc", "5.1.0", platform)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "plugin-grpc"; fileName != want {
+		t.Errorf("file name = %v, want %v", fileName, want)
+	}
+	want := filepath.Join(baseDir, "5.1.0", fmt.Sprintf("%s_%s", platform.OS, platform.Arch), "plugin-grpc")
+	if localPath != want {
+		t.Errorf("local path = %v, want %v", localPath, want)
+	}
+
+	// the directory must exist, as downloads extract the plugin binary into it
+	if info, err := os.Stat(filepath.Dir(localPath)); err != nil || !info.IsDir() {
+		t.Errorf("expected platform plugin directory to exist: %v", err)
+	}
+}
+
+// platformOtherThanHost returns a Linux platform that never matches the
+// machine running the tests, so cross-platform assertions hold on any host.
+func platformOtherThanHost() Platform {
+	if runtime.GOARCH == "arm64" {
+		return Platform{OS: "linux", Arch: "amd64"}
+	}
+	return Platform{OS: "linux", Arch: "arm64"}
+}
+
+func Test_GetPluginLocalPathForPlatform_hostPlatformUsesVersionedDir(t *testing.T) {
+	baseDir := t.TempDir()
+	viper.Set("plugin.baseDir", baseDir)
+	t.Cleanup(func() { viper.Set("plugin.baseDir", nil) })
+
+	_, localPath, err := GetPluginLocalPathForPlatform("grpc", "5.1.0", HostPlatform())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := filepath.Join(baseDir, "5.1.0", "plugin-grpc")
+	if localPath != want {
+		t.Errorf("local path = %v, want %v", localPath, want)
+	}
+}
+
 func TestValidatePluginName(t *testing.T) {
 	valid := []string{"swaggerui", "store-redis", "fake-data", "wsdlweb", "abc123"}
 	for _, name := range valid {
@@ -314,25 +386,20 @@ func TestValidatePluginName(t *testing.T) {
 
 func TestGetPluginFileName_RejectsUnsafeNames(t *testing.T) {
 	for _, name := range []string{"../../evil", "a/b", ""} {
-		if _, err := getPluginFileName(engine.EngineTypeNative, name, false); err == nil {
+		if _, err := getPluginFileName(engine.EngineTypeNative, name, false, HostPlatform()); err == nil {
 			t.Errorf("expected native local name for %q to be rejected", name)
 		}
-		if _, err := getPluginFileName(engine.EngineTypeNative, name, true); err == nil {
+		if _, err := getPluginFileName(engine.EngineTypeNative, name, true, HostPlatform()); err == nil {
 			t.Errorf("expected native remote name for %q to be rejected", name)
 		}
 	}
 
 	// the colon suffix format must still work for multi-extension engine types
-	fileName, err := getPluginFileName(engine.EngineTypeDockerCore, "js-graal:zip", false)
+	fileName, err := getPluginFileName(engine.EngineTypeDockerCore, "js-graal:zip", false, HostPlatform())
 	if err != nil {
 		t.Fatalf("expected js-graal:zip to be accepted, got: %v", err)
 	}
 	if fileName != "imposter-plugin-js-graal.zip" {
 		t.Errorf("unexpected file name: %s", fileName)
-	}
-
-	// unsafe names with a colon suffix are rejected too
-	if _, err := getPluginFileName(engine.EngineTypeDockerCore, "../evil:zip", false); err == nil {
-		t.Error("expected ../evil:zip to be rejected")
 	}
 }

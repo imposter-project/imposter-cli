@@ -228,6 +228,72 @@ func TestListVersionDirs(t *testing.T) {
 	}
 }
 
+func TestList_IncludesPlatformSubdirectories(t *testing.T) {
+	configDir := t.TempDir()
+	oldDirPath := config.DirPath
+	t.Cleanup(func() { config.DirPath = oldDirPath })
+	config.DirPath = configDir
+
+	// isolate from any base dir left in the shared viper state by other tests
+	baseDir := filepath.Join(configDir, "plugins")
+	viper.Set("plugin.baseDir", baseDir)
+	t.Cleanup(func() { viper.Set("plugin.baseDir", nil) })
+
+	version := "5.22.0"
+	pluginDir, err := EnsurePluginDir(version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pluginDir != filepath.Join(baseDir, version) {
+		t.Fatalf("unexpected plugin dir: %s", pluginDir)
+	}
+
+	// a plugin cached only for a foreign platform, from cross-platform bundling
+	platformDir := filepath.Join(pluginDir, "linux_amd64")
+	if err := os.MkdirAll(platformDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(platformDir, "plugin-swaggerui"), []byte("#!/bin/sh\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	plugins, err := List(engine.EngineTypeNative, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plugins) != 1 || plugins[0].Name != "swaggerui" {
+		t.Fatalf("expected one plugin 'swaggerui' from the platform subdirectory, got: %v", plugins)
+	}
+
+	// the same plugin for the host platform must not double-list
+	if err := os.WriteFile(filepath.Join(pluginDir, "plugin-swaggerui"), []byte("#!/bin/sh\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	plugins, err = List(engine.EngineTypeNative, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plugins) != 1 {
+		t.Fatalf("expected deduplicated listing of swaggerui, got %d entries: %v", len(plugins), plugins)
+	}
+
+	// a distinct plugin present only in a platform directory is listed
+	otherPlatformDir := filepath.Join(pluginDir, "linux_arm64")
+	if err := os.MkdirAll(otherPlatformDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherPlatformDir, "plugin-grpc"), []byte("#!/bin/sh\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	plugins, err = List(engine.EngineTypeNative, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plugins) != 2 {
+		t.Fatalf("expected 2 plugins (swaggerui, grpc), got: %v", plugins)
+	}
+}
+
 func TestList_MissingPluginDir(t *testing.T) {
 	configDir, err := os.MkdirTemp(os.TempDir(), "imposter-plugin-list-missing-test")
 	if err != nil {

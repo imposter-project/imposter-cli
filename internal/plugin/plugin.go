@@ -7,6 +7,7 @@ import (
 	"github.com/imposter-project/imposter-cli/internal/stringutil"
 	"github.com/spf13/viper"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -92,11 +93,36 @@ func EnsurePlugin(pluginName string, engineType engine.EngineType, version strin
 		return nil
 	}
 	logger.Debugf("plugin %s version %s is not installed", pluginName, version)
-	err = downloadPlugin(engineType, pluginName, version)
+	err = downloadPlugin(engineType, pluginName, version, HostPlatform())
 	if err != nil {
 		return err
 	}
 	return nil
+}
+
+// EnsurePluginForPlatform downloads the specified plugin for a target platform,
+// using the native (imposter-go-plugins) plugin format, if it is not already
+// cached locally, and returns the local file path of the plugin.
+//
+// It is used for cross-platform bundling, such as including Linux plugin
+// binaries within an AWS Lambda deployment package created on another OS.
+func EnsurePluginForPlatform(pluginName string, version string, platform Platform) (string, error) {
+	_, localFilePath, err := GetPluginLocalPathForPlatform(pluginName, version, platform)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(localFilePath); err == nil {
+		logger.Tracef("plugin %s version %s (%s/%s) already exists at: %s", pluginName, version, platform.OS, platform.Arch, localFilePath)
+		return localFilePath, nil
+	} else if !os.IsNotExist(err) {
+		return "", fmt.Errorf("unable to stat plugin file: %s: %s", localFilePath, err)
+	}
+
+	logger.Debugf("plugin %s version %s for %s/%s is not cached", pluginName, version, platform.OS, platform.Arch)
+	if err := downloadPlugin(engine.EngineTypeNative, pluginName, version, platform); err != nil {
+		return "", err
+	}
+	return localFilePath, nil
 }
 
 // UninstallPlugins removes the specified plugins from disk and optionally
@@ -131,7 +157,8 @@ func UninstallPlugins(plugins []string, engineType engine.EngineType, version st
 	return removed, nil
 }
 
-// UninstallPlugin removes a single plugin from disk.
+// UninstallPlugin removes a single plugin from disk, including any copies
+// cached in platform-scoped subdirectories from cross-platform bundling.
 // Returns true if the plugin was installed and removed, false if it wasn't installed.
 func UninstallPlugin(pluginName string, engineType engine.EngineType, version string) (bool, error) {
 	_, localFilePath, err := GetPluginLocalPath(pluginName, engineType, version)
@@ -139,19 +166,39 @@ func UninstallPlugin(pluginName string, engineType engine.EngineType, version st
 		return false, err
 	}
 
-	if _, err := os.Stat(localFilePath); err != nil {
-		if os.IsNotExist(err) {
-			logger.Debugf("plugin %s version %s is not installed at: %s", pluginName, version, localFilePath)
-			return false, nil
-		}
+	// collect the host-targeted file, if present, plus any variants
+	// downloaded into platform-scoped subdirectories (e.g. linux_arm64)
+	var candidates []string
+	if _, err := os.Stat(localFilePath); err == nil {
+		candidates = append(candidates, localFilePath)
+	} else if !os.IsNotExist(err) {
 		return false, fmt.Errorf("unable to stat plugin file: %s: %s", localFilePath, err)
 	}
 
-	err = os.Remove(localFilePath)
-	if err != nil {
-		return false, fmt.Errorf("failed to remove plugin file %s: %s", localFilePath, err)
+	pluginDir := filepath.Dir(localFilePath)
+	fileName := filepath.Base(localFilePath)
+	if entries, err := os.ReadDir(pluginDir); err == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			variant := filepath.Join(pluginDir, entry.Name(), fileName)
+			if stat, err := os.Stat(variant); err == nil && !stat.IsDir() {
+				candidates = append(candidates, variant)
+			}
+		}
 	}
 
-	logger.Infof("removed plugin %s version %s from: %s", pluginName, version, localFilePath)
+	if len(candidates) == 0 {
+		logger.Debugf("plugin %s version %s is not installed at: %s", pluginName, version, localFilePath)
+		return false, nil
+	}
+
+	for _, candidate := range candidates {
+		if err := os.Remove(candidate); err != nil {
+			return false, fmt.Errorf("failed to remove plugin file %s: %s", candidate, err)
+		}
+		logger.Infof("removed plugin %s version %s from: %s", pluginName, version, candidate)
+	}
 	return true, nil
 }

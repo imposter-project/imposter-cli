@@ -29,13 +29,7 @@ import (
 )
 
 func (p *LambdaProvider) Bundle(configDir string, dest string, pluginFiles []string) error {
-	if len(pluginFiles) > 0 {
-		// the Lambda engine flavours do not currently load external plugins
-		// from the deployment package - see imposter-project/imposter-go#140
-		return fmt.Errorf("plugins in the bundle are not supported for the awslambda engine type")
-	}
-
-	deploymentPackage, err := CreateDeploymentPackage(p.Version, configDir, p.Architecture)
+	deploymentPackage, err := CreateDeploymentPackage(p.Version, configDir, p.Architecture, pluginFiles...)
 	if err != nil {
 		return fmt.Errorf("failed to create bundle: %v", err)
 	}
@@ -56,7 +50,11 @@ func (p *LambdaProvider) Bundle(configDir string, dest string, pluginFiles []str
 // underlying binary's CPU architecture (Go-style: "amd64" or "arm64") for
 // engine flavours whose binaries are arch-specific (the native engine);
 // callers may pass "" to fall back to DefaultLambdaArch.
-func CreateDeploymentPackage(version string, dir string, arch string) (*[]byte, error) {
+//
+// Optional pluginFiles are included under the plugins directory within the
+// package, with executable file modes, ready for the Lambda engine to load
+// (IMPOSTER_EXTERNAL_PLUGINS must be enabled on the function).
+func CreateDeploymentPackage(version string, dir string, arch string, pluginFiles ...string) (*[]byte, error) {
 	binaryPath, err := checkOrDownloadBinary(version, arch)
 	if err != nil {
 		return nil, err
@@ -65,7 +63,7 @@ func CreateDeploymentPackage(version string, dir string, arch string) (*[]byte, 
 	if err != nil {
 		return nil, err
 	}
-	pkg, err := addFilesToZip(binaryPath, local)
+	pkg, err := addFilesToZip(binaryPath, local, pluginFiles)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +72,11 @@ func CreateDeploymentPackage(version string, dir string, arch string) (*[]byte, 
 	return &contents, nil
 }
 
-func addFilesToZip(zipPath string, files []string) (*bytes.Buffer, error) {
+// pluginFileMode is the file mode applied to plugin binaries added to the
+// deployment package, so that the Lambda runtime can execute them.
+const pluginFileMode = 0755
+
+func addFilesToZip(zipPath string, files []string, pluginFiles []string) (*bytes.Buffer, error) {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open source zip: %s: %v", zipPath, err)
@@ -118,6 +120,36 @@ func addFilesToZip(zipPath string, files []string) (*bytes.Buffer, error) {
 			return nil, err
 		}
 		contents, err := fileutil.ReadFile(localFile)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = f.Write(*contents); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(pluginFiles) > 0 {
+		logger.Infof("bundling %d plugin(s)", len(pluginFiles))
+	}
+	pluginNames := make(map[string]bool)
+	for _, pluginFile := range pluginFiles {
+		logger.Tracef("bundling plugin %s", pluginFile)
+		// filepath.ToSlash for Windows hosts, where local paths use backslashes
+		baseName := filepath.ToSlash(filepath.Base(pluginFile))
+		if pluginNames[baseName] {
+			return nil, fmt.Errorf("duplicate plugin file name in bundle: %s", baseName)
+		}
+		pluginNames[baseName] = true
+		header := &zip.FileHeader{
+			Name:   path.Join("plugins", baseName),
+			Method: zip.Deflate,
+		}
+		header.SetMode(pluginFileMode)
+		f, err := zw.CreateHeader(header)
+		if err != nil {
+			return nil, fmt.Errorf("failed to add plugin to bundle: %s: %v", pluginFile, err)
+		}
+		contents, err := fileutil.ReadFile(pluginFile)
 		if err != nil {
 			return nil, err
 		}

@@ -4,6 +4,7 @@ import (
 	"github.com/imposter-project/imposter-cli/internal/config"
 	"github.com/imposter-project/imposter-cli/internal/engine"
 	"github.com/imposter-project/imposter-cli/internal/stringutil"
+	"github.com/spf13/viper"
 	"os"
 	"path/filepath"
 	"testing"
@@ -268,5 +269,70 @@ func TestUninstallPlugins(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestUninstallPlugin_RemovesPlatformVariants(t *testing.T) {
+	configDir := t.TempDir()
+	oldDirPath := config.DirPath
+	t.Cleanup(func() { config.DirPath = oldDirPath })
+	config.DirPath = configDir
+
+	// isolate from any base dir left in the shared viper state by other tests
+	baseDir := filepath.Join(configDir, "plugins")
+	viper.Set("plugin.baseDir", baseDir)
+	t.Cleanup(func() { viper.Set("plugin.baseDir", nil) })
+
+	version := "5.22.0"
+	pluginDir, err := EnsurePluginDir(version)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hostFile := filepath.Join(pluginDir, "plugin-swaggerui")
+	if err := os.WriteFile(hostFile, []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	platformDir := filepath.Join(pluginDir, "linux_amd64")
+	if err := os.MkdirAll(platformDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	variantFile := filepath.Join(platformDir, "plugin-swaggerui")
+	if err := os.WriteFile(variantFile, []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	otherFile := filepath.Join(platformDir, "plugin-grpc")
+	if err := os.WriteFile(otherFile, []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	removed, err := UninstallPlugin("swaggerui", engine.EngineTypeNative, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !removed {
+		t.Fatal("expected swaggerui to be reported as removed")
+	}
+	if _, err := os.Stat(hostFile); !os.IsNotExist(err) {
+		t.Error("expected host plugin file to be removed")
+	}
+	if _, err := os.Stat(variantFile); !os.IsNotExist(err) {
+		t.Error("expected platform variant to be removed")
+	}
+	if _, err := os.Stat(otherFile); err != nil {
+		t.Errorf("expected unrelated plugin in platform dir to be kept: %v", err)
+	}
+
+	// a plugin present only in a platform directory is also removable
+	removed, err = UninstallPlugin("grpc", engine.EngineTypeNative, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !removed {
+		t.Fatal("expected platform-only plugin grpc to be reported as removed")
+	}
+	if _, err := os.Stat(otherFile); !os.IsNotExist(err) {
+		t.Error("expected platform-only plugin file to be removed")
 	}
 }

@@ -7,8 +7,11 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	lambdatypes "github.com/aws/aws-sdk-go-v2/service/lambda/types"
+	"github.com/imposter-project/imposter-cli/internal/config"
 	"github.com/imposter-project/imposter-cli/internal/engine"
 	"github.com/imposter-project/imposter-cli/internal/engine/awslambda"
+	library2 "github.com/imposter-project/imposter-cli/internal/library"
+	"github.com/imposter-project/imposter-cli/internal/plugin"
 	"github.com/imposter-project/imposter-cli/internal/remote"
 	"github.com/imposter-project/imposter-cli/internal/stringutil"
 	"os"
@@ -21,6 +24,10 @@ const liveAliasName = "live"
 const readyTimeoutSeconds = 360
 
 func (m LambdaRemote) Deploy() error {
+	// merge project configuration from the workspace dir up front, so
+	// version and plugin settings it declares are honoured consistently
+	config.MergeCliConfigIfExists(m.Dir)
+
 	region, cfg, svc, err := m.initLambdaClient()
 	if err != nil {
 		return fmt.Errorf("failed to initialise lambda client: %v", err)
@@ -35,7 +42,21 @@ func (m LambdaRemote) Deploy() error {
 
 	engineVersion := engine.GetConfiguredVersion(engine.EngineTypeAwsLambda, m.Config[configKeyEngineVersion], true)
 	flavour := flavourForVersion(engineVersion)
-	zipContents, err := awslambda.CreateDeploymentPackage(engineVersion, m.Dir, goArchFor(m.getArchitecture()))
+
+	goArch := goArchFor(m.getArchitecture())
+	pluginFiles, err := resolvePlugins(flavour, engineVersion, goArch)
+	if err != nil {
+		logger.Fatal(err)
+	}
+	if m.externalPluginsUnmanaged() {
+		// leave IMPOSTER_EXTERNAL_PLUGINS entirely to the user, e.g. when
+		// plugins are provided by a Lambda layer
+		flavour.managesExternalPluginsEnv = false
+	} else {
+		flavour = flavour.withBundledPlugins(len(pluginFiles) > 0)
+	}
+
+	zipContents, err := awslambda.CreateDeploymentPackage(engineVersion, m.Dir, goArch, pluginFiles...)
 	if err != nil {
 		logger.Fatal(err)
 	}
@@ -104,6 +125,113 @@ func (m LambdaRemote) Deploy() error {
 	permitAnonAccess := stringutil.ToBool(m.Config[configKeyAnonAccess])
 	if err = configureUrlAccess(svc, arnForUrl, permitAnonAccess); err != nil {
 		return err
+	}
+	return nil
+}
+
+// resolvePlugins returns the local file paths of plugins to bundle into the
+// deployment package, downloading any missing artefacts for the target
+// Linux platform. Configured plugins are only bundled for flavours that
+// support them; others log a warning and bundle nothing. Plugins without a
+// native build for the target platform are skipped with a warning, as the
+// configured list may include plugins for other engine types.
+func resolvePlugins(flavour lambdaFlavour, engineVersion string, goArch string) ([]string, error) {
+	configured := plugin.ConfiguredPlugins()
+	if len(configured) == 0 {
+		return nil, nil
+	}
+
+	if !flavour.managesExternalPluginsEnv {
+		logger.Warnf("plugins are configured (%v) but not supported by the %s Lambda runtime and will not be bundled", configured, flavour.runtime)
+		return nil, nil
+	}
+
+	logger.Infof("bundling %d configured plugin(s) for Linux/%s: %v", len(configured), goArch, configured)
+	targetPlatform := plugin.Platform{OS: "linux", Arch: goArch}
+
+	var pluginFiles []string
+	for _, pluginName := range configured {
+		localPath, err := plugin.EnsurePluginForPlatform(pluginName, engineVersion, targetPlatform)
+		if err != nil {
+			if errors.Is(err, library2.ErrNotFound) {
+				logger.Warnf("no native build for Linux/%s of plugin %s version %s - skipping (is it a JVM engine plugin?)",
+					goArch, pluginName, engineVersion)
+				continue
+			}
+			return nil, fmt.Errorf("error obtaining plugin %s for %s/%s: %v", pluginName, targetPlatform.OS, targetPlatform.Arch, err)
+		}
+		pluginFiles = append(pluginFiles, localPath)
+	}
+	return pluginFiles, nil
+}
+
+// externalPluginsUnmanaged reports whether the remote configuration opts
+// out of CLI management of the IMPOSTER_EXTERNAL_PLUGINS environment
+// variable, by setting the externalPlugins key to 'unmanaged'.
+func (m LambdaRemote) externalPluginsUnmanaged() bool {
+	value := strings.ToLower(strings.TrimSpace(m.Config[configKeyExternalPlugins]))
+	switch value {
+	case "", "auto":
+		return false
+	case "unmanaged":
+		return true
+	default:
+		logger.Warnf("unknown value for %s: %s (expected 'auto' or 'unmanaged'), using 'auto'", configKeyExternalPlugins, value)
+		return false
+	}
+}
+
+// ensureExternalPluginsEnv synchronises the external plugins toggle onto an
+// existing function, so that bundling and un-bundling plugins keeps the
+// function consistent with its deployment package. Any other environment
+// variables configured out of band are preserved.
+func ensureExternalPluginsEnv(svc *lambda.Client, funcArn string, flavour lambdaFlavour) error {
+	if !flavour.managesExternalPluginsEnv {
+		return nil
+	}
+	desired := flavour.envVars[EnvExternalPlugins]
+	if desired == "" {
+		desired = "false"
+	}
+
+	configuration, err := svc.GetFunctionConfiguration(ctx, &lambda.GetFunctionConfigurationInput{FunctionName: aws.String(funcArn)})
+	if err != nil {
+		return fmt.Errorf("failed to check environment for %v: %v", funcArn, err)
+	}
+
+	vars := map[string]string{}
+	if configuration.Environment != nil {
+		vars = configuration.Environment.Variables
+	}
+	current, alreadySet := vars[EnvExternalPlugins]
+	if alreadySet && current == desired {
+		logger.Tracef("%s already set to %s for %v", EnvExternalPlugins, desired, funcArn)
+		return nil
+	}
+	if alreadySet {
+		logger.Infof("overriding existing %s=%s with %s on %v, to match the deployment package (set the 'externalPlugins' remote config key to 'unmanaged' to manage this variable yourself)", EnvExternalPlugins, current, desired, funcArn)
+	} else {
+		logger.Debugf("setting %s=%s for %v", EnvExternalPlugins, desired, funcArn)
+	}
+
+	// Lambda rejects configuration updates while a code update is still in
+	// progress, so wait for any preceding update to complete first.
+	if err := awaitReady(svc, funcArn, ""); err != nil {
+		return fmt.Errorf("failed waiting for function update to complete for %v, %s=%s was not applied - set it manually on the function or retry the deployment: %v", funcArn, EnvExternalPlugins, desired, err)
+	}
+
+	updated := make(map[string]string, len(vars)+1)
+	for k, v := range vars {
+		updated[k] = v
+	}
+	updated[EnvExternalPlugins] = desired
+
+	_, err = svc.UpdateFunctionConfiguration(ctx, &lambda.UpdateFunctionConfigurationInput{
+		FunctionName: aws.String(funcArn),
+		Environment:  &lambdatypes.Environment{Variables: updated},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to configure environment for %v, %s=%s was not applied - set it manually on the function or retry the deployment: %v", funcArn, EnvExternalPlugins, desired, err)
 	}
 	return nil
 }
@@ -386,6 +514,9 @@ func ensureFunctionExists(
 			}
 		}
 		if err = updateFunctionCode(svc, funcArn, location); err != nil {
+			return "", err
+		}
+		if err = ensureExternalPluginsEnv(svc, funcArn, flavour); err != nil {
 			return "", err
 		}
 	}
