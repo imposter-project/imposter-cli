@@ -24,6 +24,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 )
 
@@ -82,7 +83,6 @@ func addFilesToZip(zipPath string, files []string) (*bytes.Buffer, error) {
 
 	dst := new(bytes.Buffer)
 	zw := zip.NewWriter(dst)
-	defer zw.Close()
 
 	// copy existing
 	for _, zipItem := range zr.File {
@@ -104,9 +104,16 @@ func addFilesToZip(zipPath string, files []string) (*bytes.Buffer, error) {
 	}
 
 	logger.Infof("bundling %d files from workspace", len(files))
+	configNames := make(map[string]bool)
 	for _, localFile := range files {
 		logger.Tracef("bundling %s", localFile)
-		f, err := zw.Create(path.Join("config", path.Base(localFile)))
+		// filepath.ToSlash for Windows hosts, where local paths use backslashes
+		baseName := filepath.ToSlash(filepath.Base(localFile))
+		if configNames[baseName] {
+			return nil, fmt.Errorf("duplicate file name in configuration directory: %s", baseName)
+		}
+		configNames[baseName] = true
+		f, err := zw.Create(path.Join("config", baseName))
 		if err != nil {
 			return nil, err
 		}
@@ -119,5 +126,10 @@ func addFilesToZip(zipPath string, files []string) (*bytes.Buffer, error) {
 		}
 	}
 
+	// close explicitly so that a failure to finalise the archive is not
+	// silently swallowed, producing a corrupt deployment package
+	if err := zw.Close(); err != nil {
+		return nil, fmt.Errorf("failed to finalise zip archive: %v", err)
+	}
 	return dst, nil
 }
