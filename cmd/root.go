@@ -72,14 +72,16 @@ func Execute() {
 }
 
 func init() {
-	cobra.OnInitialize(initConfig, initLogging)
+	// initLogging runs first so that messages logged whilst reading the
+	// config file honour an explicitly passed --log-level
+	cobra.OnInitialize(initLogging, initConfig)
 
 	// syntactic sugar to support common `<app> --version` usage
 	rootCmd.Flags().BoolVar(&rootFlags.printVersion, "version", false, "Print version information")
 
 	// Global flags.
 	rootCmd.PersistentFlags().StringVar(&rootFlags.cfgFile, "config", "", "config file (default is $HOME/.imposter/config.yaml)")
-	rootCmd.PersistentFlags().StringVar(&rootFlags.logLevel, "log-level", "debug", "log level")
+	rootCmd.PersistentFlags().StringVar(&rootFlags.logLevel, "log-level", "", "log level (default is $LOG_LEVEL, then $IMPOSTER_CLI_LOG_LEVEL, then debug)")
 
 	registerLogLevelCompletions(rootCmd)
 }
@@ -109,11 +111,14 @@ func initConfig() {
 	}
 }
 
+// initLogging applies the effective log level: an explicitly passed
+// --log-level flag wins, otherwise the log level environment variables apply,
+// otherwise the default.
 func initLogging() {
-	if rootFlags.logLevel != "" {
-		logging.SetLogLevel(rootFlags.logLevel)
-		config.Config.LogLevel = strings.ToUpper(rootFlags.logLevel)
-	}
+	flagChanged := rootCmd.PersistentFlags().Changed("log-level")
+	lvl := logging.ResolveLogLevel(rootFlags.logLevel, flagChanged)
+	logging.SetLogLevel(lvl)
+	config.Config.LogLevel = strings.ToUpper(lvl)
 }
 
 func registerLogLevelCompletions(cmd *cobra.Command) {

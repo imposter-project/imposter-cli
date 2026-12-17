@@ -17,13 +17,10 @@ limitations under the License.
 package main
 
 import (
-	"os"
-
 	"github.com/imposter-project/imposter-cli/internal/config"
 	"github.com/imposter-project/imposter-cli/internal/logging"
 	"github.com/imposter-project/imposter-cli/internal/remote/awslambda"
 	"github.com/imposter-project/imposter-cli/internal/remote/mockscloud"
-	"github.com/imposter-project/imposter-cli/internal/stringutil"
 
 	"github.com/imposter-project/imposter-cli/cmd"
 	awslambdaengine "github.com/imposter-project/imposter-cli/internal/engine/awslambda"
@@ -32,10 +29,9 @@ import (
 	"github.com/imposter-project/imposter-cli/internal/engine/native"
 )
 
-const defaultLogLevel = "debug"
-
 func main() {
-	lvl := stringutil.GetFirstNonEmpty(os.Getenv("LOG_LEVEL"), os.Getenv("IMPOSTER_CLI_LOG_LEVEL"), defaultLogLevel)
+	// the --log-level flag, if passed, is applied once flags are parsed
+	lvl := logging.ResolveLogLevel("", false)
 	config.SetCliConfig(lvl)
 	logging.SetLogLevel(lvl)
 
