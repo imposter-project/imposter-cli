@@ -7,13 +7,12 @@ The README says the CLI's log level can be set with the `LOG_LEVEL` environment 
 ## What Changes
 
 - An explicitly passed `--log-level` flag determines the log level.
-- When the flag is not passed, the `LOG_LEVEL` environment variable, or else `IMPOSTER_CLI_LOG_LEVEL`, determines the log level, as documented.
+- When the flag is not passed, the `IMPOSTER_CLI_LOG_LEVEL` environment variable, or else `LOG_LEVEL`, determines the log level, as documented.
 - When neither the flag nor an environment variable is set, the log level remains `debug`.
 - The effective log level, in upper case, is passed to mock engines started by `imposter up` as `IMPOSTER_LOG_LEVEL` (unless set explicitly), so engines also follow the environment variables.
 - Log levels from the flag or environment variables are normalised before use: case and surrounding whitespace are ignored, `warning` is accepted as `warn`, and anything else outside `trace`, `debug`, `info`, `warn` and `error` falls back to `debug`. This matters now that a generic variable such as `LOG_LEVEL`, which other tools also set, reaches mock engines; previously an unrecognised value could be passed to engines verbatim.
 - **BREAKING** (minor): `fatal` and `panic`, which were never documented or offered in completion but were previously honoured by the CLI, now fall back to `debug`.
 - Messages logged whilst the CLI configuration file is read now honour an explicitly passed `--log-level`; previously they used the environment's level.
-- The flag's help text describes the fallback order rather than showing a fixed default of `debug`.
 
 ## Capabilities
 
@@ -23,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `cli-configuration`: the "Log level flag" requirement no longer states that the flag itself defaults to `debug`; the "Log level environment variables" requirement changes so that the environment variables apply whenever `--log-level` is not passed explicitly, rather than being overridden by the flag's default, and so that the effective level applies whilst the configuration file is read; a new "Log level normalisation" requirement defines how levels are matched and what an unrecognised level yields.
+- `cli-configuration`: the "Log level environment variables" requirement changes so that the environment variables apply whenever `--log-level` is not passed explicitly, rather than being overridden by the flag's default, and so that the effective level applies whilst the configuration file is read; a new "Log level normalisation" requirement defines how levels are matched and what an unrecognised level yields.
 
 ## Impact
 

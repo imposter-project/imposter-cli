@@ -13,7 +13,7 @@ const DefaultLogLevel = "debug"
 
 // logLevelEnvVars are the environment variables consulted for the log level,
 // in order of precedence.
-var logLevelEnvVars = []string{"LOG_LEVEL", "IMPOSTER_CLI_LOG_LEVEL"}
+var logLevelEnvVars = []string{"IMPOSTER_CLI_LOG_LEVEL", "LOG_LEVEL"}
 
 var logger = logrus.New()
 
@@ -41,7 +41,7 @@ var supportedLogLevels = map[logrus.Level]string{
 }
 
 // ResolveLogLevel returns the effective log level. An explicitly passed flag
-// value takes precedence, followed by the LOG_LEVEL and IMPOSTER_CLI_LOG_LEVEL
+// value takes precedence, followed by the IMPOSTER_CLI_LOG_LEVEL and LOG_LEVEL
 // environment variables, then DefaultLogLevel. The result is always one of
 // the supported levels, in lower case; see NormaliseLogLevel.
 func ResolveLogLevel(flagValue string, flagChanged bool) string {

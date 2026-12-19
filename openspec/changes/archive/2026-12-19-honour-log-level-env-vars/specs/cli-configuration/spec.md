@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Log level flag
-The global `--log-level` flag SHALL set the CLI's log level, accepting `trace`, `debug`, `info`, `warn` and `error` (offered in shell completion); when the flag is not passed explicitly, the log level SHALL be determined as described in "Log level environment variables". An unrecognised level SHALL fall back to `debug`. The effective level, in upper case, SHALL be passed to mock engines started by `imposter up` as `IMPOSTER_LOG_LEVEL` unless that variable is set explicitly.
+The global `--log-level` flag SHALL set the CLI's log level, accepting `trace`, `debug`, `info`, `warn` and `error` (offered in shell completion), and SHALL default to `debug`; when the flag is not passed explicitly, the log level SHALL be determined as described in "Log level environment variables". An unrecognised level SHALL fall back to `debug`. The effective level, in upper case, SHALL be passed to mock engines started by `imposter up` as `IMPOSTER_LOG_LEVEL` unless that variable is set explicitly.
 
 #### Scenario: Explicit log level
 - **WHEN** the user runs `imposter workspace list --log-level trace`
@@ -16,7 +16,7 @@ The global `--log-level` flag SHALL set the CLI's log level, accepting `trace`, 
 - **THEN** the mock engine is started with `IMPOSTER_LOG_LEVEL=INFO`
 
 ### Requirement: Log level environment variables
-The CLI SHALL determine its log level from an explicitly passed `--log-level` flag, or else the `LOG_LEVEL` environment variable, or else `IMPOSTER_CLI_LOG_LEVEL`, or else `debug`; an empty or whitespace-only value SHALL be treated as not set. Before command-line flags are processed, the CLI SHALL log at the level given by the environment variables, or else `debug`. Once flags are processed, the effective level SHALL apply, including whilst the CLI configuration file is read.
+The CLI SHALL determine its log level from an explicitly passed `--log-level` flag, or else the `IMPOSTER_CLI_LOG_LEVEL` environment variable, or else `LOG_LEVEL`, or else `debug`; an empty or whitespace-only value SHALL be treated as not set. Before command-line flags are processed, the CLI SHALL log at the level given by the environment variables, or else `debug`. Once flags are processed, the effective level SHALL apply, including whilst the CLI configuration file is read.
 
 #### Scenario: Environment variable without flag
 - **WHEN** `LOG_LEVEL=trace` is set and the user runs `imposter workspace list` without `--log-level`
@@ -26,8 +26,8 @@ The CLI SHALL determine its log level from an explicitly passed `--log-level` fl
 - **WHEN** `IMPOSTER_CLI_LOG_LEVEL=trace` is set, `LOG_LEVEL` is not set, and the user runs `imposter workspace list` without `--log-level`
 - **THEN** the command executes at `trace` level
 
-#### Scenario: LOG_LEVEL takes precedence over IMPOSTER_CLI_LOG_LEVEL
-- **WHEN** `LOG_LEVEL=trace` and `IMPOSTER_CLI_LOG_LEVEL=warn` are both set and the user runs a command without `--log-level`
+#### Scenario: IMPOSTER_CLI_LOG_LEVEL takes precedence over LOG_LEVEL
+- **WHEN** `IMPOSTER_CLI_LOG_LEVEL=trace` and `LOG_LEVEL=warn` are both set and the user runs a command without `--log-level`
 - **THEN** the command executes at `trace` level
 
 #### Scenario: Explicit flag overrides environment variable

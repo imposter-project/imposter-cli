@@ -81,7 +81,7 @@ func init() {
 
 	// Global flags.
 	rootCmd.PersistentFlags().StringVar(&rootFlags.cfgFile, "config", "", "config file (default is $HOME/.imposter/config.yaml)")
-	rootCmd.PersistentFlags().StringVar(&rootFlags.logLevel, "log-level", "", "log level (default is $LOG_LEVEL, then $IMPOSTER_CLI_LOG_LEVEL, then debug)")
+	rootCmd.PersistentFlags().StringVar(&rootFlags.logLevel, "log-level", "debug", "log level")
 
 	registerLogLevelCompletions(rootCmd)
 }

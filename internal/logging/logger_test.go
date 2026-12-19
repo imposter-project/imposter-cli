@@ -31,9 +31,9 @@ func TestResolveLogLevel(t *testing.T) {
 			want:           "warn",
 		},
 		{
-			name:           "LOG_LEVEL takes precedence over IMPOSTER_CLI_LOG_LEVEL",
-			logLevelEnv:    "trace",
-			cliLogLevelEnv: "warn",
+			name:           "IMPOSTER_CLI_LOG_LEVEL takes precedence over LOG_LEVEL",
+			logLevelEnv:    "warn",
+			cliLogLevelEnv: "trace",
 			want:           "trace",
 		},
 		{
@@ -82,8 +82,8 @@ func TestResolveLogLevel(t *testing.T) {
 		},
 		{
 			name:           "whitespace-only environment value is ignored",
-			logLevelEnv:    "   ",
-			cliLogLevelEnv: "error",
+			logLevelEnv:    "error",
+			cliLogLevelEnv: "   ",
 			want:           "error",
 		},
 		{
