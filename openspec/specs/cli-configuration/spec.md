@@ -115,7 +115,7 @@ When the project configuration is merged (for `imposter up` and `imposter bundle
 - **THEN** the CLI warns that `engine` is an invalid config item, prints the usage and exits with status 1
 
 ### Requirement: Log level flag
-The global `--log-level` flag SHALL set the CLI's log level, accepting `trace`, `debug`, `info`, `warn` and `error` (offered in shell completion), and SHALL default to `debug`; when the flag is not passed explicitly, the log level SHALL be determined as described in "Log level environment variables". An unrecognised level SHALL fall back to `debug`. The effective level, in upper case, SHALL be passed to mock engines started by `imposter up` as `IMPOSTER_LOG_LEVEL` unless that variable is set explicitly.
+The global `--log-level` flag SHALL set the CLI's log level, accepting `trace`, `debug`, `info`, `warn` and `error` (offered in shell completion), and SHALL default to `debug`; when not passed explicitly, the level SHALL be determined as described in "Log level environment variables". An unrecognised level SHALL fall back to `debug`. The effective level, in upper case, SHALL be passed to mock engines started by `imposter up` as `IMPOSTER_LOG_LEVEL` unless that variable is set explicitly.
 
 #### Scenario: Explicit log level
 - **WHEN** the user runs `imposter workspace list --log-level trace`
