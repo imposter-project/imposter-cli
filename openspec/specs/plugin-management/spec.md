@@ -40,12 +40,18 @@ For all engine types other than `native`, the CLI SHALL download plugins from th
 - **THEN** the CLI exits with an error stating that no matching plugin extension was found
 
 ### Requirement: Native plugin files
-For the `native` engine type the CLI SHALL download `plugin-<name>_<os>_<arch>.zip` for the current platform from the `imposter-go-plugins` GitHub release `v<engine version>`, extract it, and store the plugin as `plugin-<name>` (with an `.exe` suffix on Windows).
+For the `native` engine type the CLI SHALL download `plugin-<name>_<os>_<arch>.zip` for a target platform from the `imposter-go-plugins` GitHub release `v<engine version>`, extract it, and store the plugin as `plugin-<name>` (with an `.exe` suffix on Windows). The target defaults to the host OS and architecture, which callers MAY override; files for a non-host target SHALL be cached in a `<os>_<arch>` subdirectory of the engine version directory.
 
 #### Scenario: Native plugin
 - **WHEN** the user runs `imposter plugin install -t native -v 5.21.3 swaggerui` on Linux
 - **THEN** the plugin archive for the current architecture is downloaded and extracted
 - **AND** the plugin is stored as `plugin-swaggerui` in the `5.21.3` plugin directory
+
+#### Scenario: Native plugin for a foreign platform
+- **WHEN** the CLI needs the `swaggerui` plugin for `5.22.0` targeting Linux on amd64 while running on macOS arm64
+- **THEN** `plugin-swaggerui_linux_amd64.zip` is downloaded from the `v5.22.0` release
+- **AND** the extracted binary is cached under `~/.imposter/plugins/5.22.0/linux_amd64/`
+- **AND** any host-platform plugin in the flat `5.22.0` directory is left untouched
 
 ### Requirement: Install named plugins
 The `imposter plugin install [PLUGIN_NAME...]` command SHALL install each named plugin for the engine version given by `--version`/`-v` (default `latest`, resolved to a concrete release), skipping plugins whose file already exists, and SHALL log the number of plugins installed. Unless `--save-default` is passed, it SHALL print a note that the plugins are installed only for that engine version and are not saved as defaults.
@@ -119,7 +125,7 @@ When `imposter up` runs with `--install-default-plugins` enabled (the default), 
 - **THEN** no plugins are installed before the mock starts
 
 ### Requirement: Uninstall plugins
-The `imposter plugin uninstall PLUGIN_NAME...` command (aliases `rm` and `remove`) SHALL require at least one plugin name and SHALL delete each named plugin's file for the engine version given by `--version`/`-v` (default `latest`, resolved to a concrete release). A plugin that is not installed SHALL be skipped without error. The CLI SHALL log the number of plugins uninstalled, or `no plugins to uninstall` if none were removed.
+The `imposter plugin uninstall PLUGIN_NAME...` command (aliases `rm` and `remove`) SHALL require at least one plugin name and SHALL delete each named plugin's file for the engine version given by `--version`/`-v` (default `latest`, resolved to a concrete release), together with any copies cached in platform-scoped subdirectories. A plugin that is not installed SHALL be skipped without error. The CLI SHALL log the number of plugins uninstalled, or `no plugins to uninstall` if none were removed.
 
 #### Scenario: Uninstall an installed plugin
 - **WHEN** `store-redis` is installed for engine version `4.9.1`
@@ -135,8 +141,14 @@ The `imposter plugin uninstall PLUGIN_NAME...` command (aliases `rm` and `remove
 - **WHEN** the user runs `imposter plugin uninstall` with no arguments
 - **THEN** the CLI rejects the command because at least one argument is required
 
+#### Scenario: Platform-scoped copies are removed too
+- **WHEN** `plugin-swaggerui` exists both flat and in `linux_arm64` under the `5.22.0` native plugin directory
+- **AND** the user runs `imposter plugin uninstall -t native -v 5.22.0 swaggerui`
+- **THEN** both files are deleted
+- **AND** unrelated files in the platform subdirectory are left in place
+
 ### Requirement: List installed plugins
-The `imposter plugin list` command (alias `ls`) SHALL print a table with columns headed `Type` and `Version`, one row per installed plugin, giving the plugin name and engine version. With `--version`/`-v` it SHALL list only that engine version's directory, using the value verbatim; otherwise it SHALL list every engine version directory. Only files in the selected engine type's plugin format SHALL be listed.
+The `imposter plugin list` command (alias `ls`) SHALL print a table with columns headed `Type` and `Version`, one row per installed plugin. With `--version`/`-v` it SHALL list only that version's directory, else every version directory. Only plugin-format files SHALL be listed, including those in platform-scoped subdirectories, deduplicated by name and version; a version without a plugin directory SHALL list nothing without error.
 
 #### Scenario: List plugins for all versions
 - **WHEN** `store-redis` is installed for engine versions `4.9.0` and `4.9.1`
@@ -150,6 +162,10 @@ The `imposter plugin list` command (alias `ls`) SHALL print a table with columns
 #### Scenario: Files not matching the engine format are ignored
 - **WHEN** a plugin version directory contains a file not named in the plugin format for the selected engine type
 - **THEN** that file is not listed
+
+#### Scenario: Cross-platform copies are listed once
+- **WHEN** `plugin-swaggerui` exists only in the `linux_amd64` subdirectory of the `5.22.0` native plugin directory, or in both that subdirectory and the flat directory
+- **THEN** the listing for `5.22.0` shows exactly one `swaggerui` row
 
 ### Requirement: Invalid plugin names are rejected
 Plugin names are supplied via configuration and become components of local file paths, ZIP entry names and download URLs. The CLI SHALL reject plugin names that are not composed solely of ASCII letters, digits, underscores and hyphens, and SHALL fail the operation with an error naming the invalid value.

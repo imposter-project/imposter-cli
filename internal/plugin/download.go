@@ -6,14 +6,14 @@ import (
 	library2 "github.com/imposter-project/imposter-cli/internal/library"
 )
 
-// downloadPlugin downloads the specified plugin for the given engine type and version.
-func downloadPlugin(engineType engine.EngineType, pluginName string, version string) error {
-	_, localFilePath, err := GetPluginLocalPath(pluginName, engineType, version)
+// downloadPlugin downloads the specified plugin for the given engine type, version and target platform.
+func downloadPlugin(engineType engine.EngineType, pluginName string, version string, platform Platform) error {
+	_, localFilePath, err := getPluginLocalPath(pluginName, engineType, version, platform)
 	if err != nil {
 		return fmt.Errorf("error determining local file path for plugin %s: %s", pluginName, err)
 	}
 
-	remoteFileName, err := getPluginRemoteFileName(engineType, pluginName)
+	remoteFileName, err := getPluginRemoteFileName(engineType, pluginName, platform)
 	if err != nil {
 		return fmt.Errorf("error determining remote file name for plugin %s: %s", pluginName, err)
 	}

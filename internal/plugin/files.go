@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"github.com/imposter-project/imposter-cli/internal/engine"
+	library2 "github.com/imposter-project/imposter-cli/internal/library"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -17,6 +18,19 @@ type pluginFileTemplate struct {
 	Arch       string
 }
 
+// Platform identifies a target operating system and CPU architecture,
+// for cases where plugin files are downloaded for a machine other than
+// the host (e.g. bundling Linux plugins into an AWS Lambda ZIP on macOS).
+type Platform struct {
+	OS   string
+	Arch string
+}
+
+// HostPlatform returns the platform of the machine running the CLI.
+func HostPlatform() Platform {
+	return Platform{OS: runtime.GOOS, Arch: runtime.GOARCH}
+}
+
 // GetPluginLocalPath returns the plugin file name and the
 // local file path for the specified plugin name, engine type, and version.
 func GetPluginLocalPath(
@@ -24,12 +38,43 @@ func GetPluginLocalPath(
 	engineType engine.EngineType,
 	version string,
 ) (fileName string, localPath string, err error) {
+	return getPluginLocalPath(pluginName, engineType, version, HostPlatform())
+}
+
+// GetPluginLocalPathForPlatform returns the plugin file name and the local
+// file path for the specified plugin name and version, targeting a specific
+// platform using the native (imposter-go-plugins) plugin format.
+//
+// Cross-platform plugin files are cached in a platform-specific
+// subdirectory of the versioned plugin directory, so that artefacts
+// downloaded for a bundle never collide with host-targeted plugins.
+func GetPluginLocalPathForPlatform(
+	pluginName string,
+	version string,
+	platform Platform,
+) (fileName string, localPath string, err error) {
+	return getPluginLocalPath(pluginName, engine.EngineTypeNative, version, platform)
+}
+
+func getPluginLocalPath(
+	pluginName string,
+	engineType engine.EngineType,
+	version string,
+	platform Platform,
+) (fileName string, localPath string, err error) {
 	pluginDir, err := EnsurePluginDir(version)
 	if err != nil {
 		return "", "", err
 	}
 
-	fileName, err = getPluginFileName(engineType, pluginName, false)
+	if platform != HostPlatform() {
+		pluginDir = filepath.Join(pluginDir, fmt.Sprintf("%s_%s", platform.OS, platform.Arch))
+		if err := ensurePluginDirExists(pluginDir); err != nil {
+			return "", "", err
+		}
+	}
+
+	fileName, err = getPluginFileName(engineType, pluginName, false, platform)
 	if err != nil {
 		return "", "", fmt.Errorf("error determining plugin local file name for %s: %s", engineType, err)
 	}
@@ -39,8 +84,8 @@ func GetPluginLocalPath(
 }
 
 // getPluginRemoteFileName returns the remote file name for the specified plugin
-func getPluginRemoteFileName(engineType engine.EngineType, pluginName string) (string, error) {
-	fileName, err := getPluginFileName(engineType, pluginName, true)
+func getPluginRemoteFileName(engineType engine.EngineType, pluginName string, platform Platform) (string, error) {
+	fileName, err := getPluginFileName(engineType, pluginName, true, platform)
 	if err != nil {
 		return "", fmt.Errorf("error determining plugin remote file name for %s: %s", engineType, err)
 	}
@@ -100,7 +145,7 @@ func validatePluginName(pluginName string) error {
 }
 
 // getPluginFileName returns the plugin file name based on the engine type and plugin name.
-func getPluginFileName(engineType engine.EngineType, pluginName string, remote bool) (string, error) {
+func getPluginFileName(engineType engine.EngineType, pluginName string, remote bool, platform Platform) (string, error) {
 	pluginConfig := determinePluginConfig(engineType)
 	switch len(pluginConfig.extensions) {
 	case 0:
@@ -110,7 +155,7 @@ func getPluginFileName(engineType engine.EngineType, pluginName string, remote b
 		if err := validatePluginName(pluginName); err != nil {
 			return "", err
 		}
-		fileName := buildPluginFileName(pluginConfig, pluginName, pluginConfig.extensions[0], remote)
+		fileName := buildPluginFileName(pluginConfig, pluginName, pluginConfig.extensions[0], remote, platform)
 		return fileName, nil
 
 	default:
@@ -126,7 +171,7 @@ func getPluginFileName(engineType engine.EngineType, pluginName string, remote b
 					if err := validatePluginName(trimmedPluginName); err != nil {
 						return "", err
 					}
-					fileName := buildPluginFileName(pluginConfig, trimmedPluginName, ext, remote)
+					fileName := buildPluginFileName(pluginConfig, trimmedPluginName, ext, remote, platform)
 					return fileName, nil
 				}
 			}
@@ -137,7 +182,7 @@ func getPluginFileName(engineType engine.EngineType, pluginName string, remote b
 			if err := validatePluginName(pluginName); err != nil {
 				return "", err
 			}
-			fileName := buildPluginFileName(pluginConfig, pluginName, pluginConfig.extensions[0], remote)
+			fileName := buildPluginFileName(pluginConfig, pluginName, pluginConfig.extensions[0], remote, platform)
 			return fileName, nil
 		}
 	}
@@ -149,6 +194,7 @@ func buildPluginFileName(
 	pluginName string,
 	ext string,
 	remote bool,
+	platform Platform,
 ) string {
 	var fileTemplate string
 	if remote {
@@ -164,8 +210,8 @@ func buildPluginFileName(
 	tmplData := pluginFileTemplate{
 		PluginName: pluginName,
 		Ext:        ext,
-		OS:         runtime.GOOS,
-		Arch:       runtime.GOARCH,
+		OS:         platform.OS,
+		Arch:       platform.Arch,
 	}
 	var fileNameBuilder strings.Builder
 	if err = tmpl.Execute(&fileNameBuilder, tmplData); err != nil {
@@ -174,4 +220,9 @@ func buildPluginFileName(
 	fileName := fileNameBuilder.String()
 	logger.Tracef("plugin file name [remote=%v]: %s", remote, fileName)
 	return fileName
+}
+
+func ensurePluginDirExists(dir string) error {
+	// use the shared helper so the mode matches other plugin directories
+	return library2.EnsureDir(dir)
 }

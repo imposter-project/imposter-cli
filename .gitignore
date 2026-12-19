@@ -12,3 +12,6 @@ dist/
 
 # OpenSpec tooling
 node_modules/
+
+# Locally built binaries
+/bin/

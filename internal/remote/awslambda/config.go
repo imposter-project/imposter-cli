@@ -41,6 +41,7 @@ const configKeyAnonAccess = "anonAccess"
 const configKeyArchitecture = "architecture"
 const configKeyCreateAlias = "createAlias"
 const configKeyEngineVersion = "engineVersion"
+const configKeyExternalPlugins = "externalPlugins"
 const configKeyFuncName = "functionName"
 const configKeyIamRoleName = "iamRoleName"
 const configKeyMemory = "memory"
@@ -56,6 +57,7 @@ var configKeys = []string{
 	configKeyArchitecture,
 	configKeyCreateAlias,
 	configKeyEngineVersion,
+	configKeyExternalPlugins,
 	configKeyFuncName,
 	configKeyIamRoleName,
 	configKeyMemory,

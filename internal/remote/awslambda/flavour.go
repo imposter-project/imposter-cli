@@ -13,7 +13,16 @@ type lambdaFlavour struct {
 	handler           string
 	envVars           map[string]string
 	supportsSnapStart bool
+
+	// managesExternalPluginsEnv is true for flavours where the CLI owns
+	// the IMPOSTER_EXTERNAL_PLUGINS environment variable, reflecting
+	// whether plugins are bundled within the deployment package.
+	managesExternalPluginsEnv bool
 }
+
+// EnvExternalPlugins is the native engine's toggle for loading external
+// (out-of-process) plugins from the plugin directory.
+const EnvExternalPlugins = "IMPOSTER_EXTERNAL_PLUGINS"
 
 var jvmLambdaFlavour = lambdaFlavour{
 	runtime: lambdatypes.RuntimeJava11,
@@ -35,7 +44,8 @@ var nativeLambdaFlavour = lambdaFlavour{
 	envVars: map[string]string{
 		"IMPOSTER_CONFIG_DIR": "/var/task/config",
 	},
-	supportsSnapStart: false,
+	supportsSnapStart:         false,
+	managesExternalPluginsEnv: true,
 }
 
 // flavourForVersion picks the Lambda flavour implied by the engine version,
@@ -53,4 +63,27 @@ func (f lambdaFlavour) buildEnv() *lambdatypes.Environment {
 		env[k] = v
 	}
 	return &lambdatypes.Environment{Variables: env}
+}
+
+// withBundledPlugins returns a copy of the flavour with the desired value
+// of the external plugins toggle set in its environment variables,
+// reflecting whether plugins are bundled within the deployment package.
+// Flavours whose environment the CLI does not manage are returned unchanged.
+func (f lambdaFlavour) withBundledPlugins(bundled bool) lambdaFlavour {
+	if !f.managesExternalPluginsEnv {
+		return f
+	}
+
+	env := make(map[string]string, len(f.envVars)+1)
+	for k, v := range f.envVars {
+		env[k] = v
+	}
+	value := "false"
+	if bundled {
+		value = "true"
+	}
+	env[EnvExternalPlugins] = value
+
+	f.envVars = env
+	return f
 }

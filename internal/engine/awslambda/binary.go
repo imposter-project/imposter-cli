@@ -65,6 +65,14 @@ func specForVersion(version string) lambdaBinarySpec {
 	return jvmLambdaSpec
 }
 
+// SupportsBundledPlugins reports whether the AWS Lambda deployment package
+// for the given engine version can include external plugins in its
+// plugins directory. Only the native (imposter-go) 5.x flavour loads
+// them; the JVM flavour does not.
+func SupportsBundledPlugins(version string) bool {
+	return engine.DeriveEngineTypeFromVersion(version) == engine.EngineTypeNative
+}
+
 func checkOrDownloadBinary(version string, arch string) (string, error) {
 	if arch == "" {
 		arch = DefaultLambdaArch
