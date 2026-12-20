@@ -8,7 +8,7 @@
 
 - `imposter up --pull` re-fetches the engine image (docker engine types) or binary (jvm and native engine types) on initial start, even if it is already cached.
 - Without `--pull`, behaviour is unchanged: the engine is fetched only if it is not already present.
-- Restarts triggered by a configuration change continue to reuse the engine fetched on start and never pull again.
+- Restarts triggered by a configuration change continue to reuse the engine fetched on start without pulling again while that engine remains available; if provisioning is required and fails, the failure is fatal.
 - The `--pull` flag's help text states that the engine is pulled even if already cached.
 
 ## Capabilities
@@ -24,5 +24,5 @@ None.
 ## Impact
 
 - Code: `cmd/up.go` (pull policy resolution and flag help), `cmd/engine_pull.go` (shares the pull policy resolution), `internal/engine` (a shared provisioning helper used on start and on restart), and the docker, jvm and native engines in `internal/engine/docker`, `internal/engine/jvm` and `internal/engine/native`.
-- Behaviour: `imposter up --pull` now makes a registry request (docker) or download (jvm, native) on every start, so it needs network access to the registry or release host even when the engine is cached. A failed pull is fatal for the docker and jvm engines; the native engine logs the error and `up` exits non-zero.
+- Behaviour: `imposter up --pull` now makes a registry request (docker) or download (jvm, native) on every start, so it needs network access to the registry or release host even when the engine is cached. A failed pull is fatal for all three engines, so `up` exits with a fatal error on start or restart.
 - No change to `imposter engine pull`, the `awslambda` engine, or `imposter bundle`. The sealed `unpacked` distribution now goes through the shared provisioning helper, but its provider ignores the pull policy and only checks that its distribution directory exists, so its behaviour is unchanged.

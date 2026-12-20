@@ -138,9 +138,12 @@ func TestEngine_PullPolicyOnStart(t *testing.T) {
 }
 
 // serveFailingBinary points the native engine's downloads at a server that
-// always fails, so provisioning cannot fetch the engine binary.
-func serveFailingBinary(t *testing.T) {
+// always fails, so provisioning cannot fetch the engine binary. It returns a
+// counter of requests received by the failing server.
+func serveFailingBinary(t *testing.T) *atomic.Int32 {
+	requests := &atomic.Int32{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
 		http.NotFound(w, r)
 	}))
 	t.Cleanup(server.Close)
@@ -148,24 +151,50 @@ func serveFailingBinary(t *testing.T) {
 	originalConfig := downloadConfig
 	downloadConfig = library.NewDownloadConfig(server.URL+"/latest", server.URL+"/v%s", false)
 	t.Cleanup(func() { downloadConfig = originalConfig })
+	return requests
+}
+
+type fatalExitPanic struct {
+	code int
+}
+
+func (e fatalExitPanic) Error() string {
+	return fmt.Sprintf("fatal exit with code %d", e.code)
 }
 
 // runWithFatalRecovery runs fn with the logger's exit function replaced by
 // one that panics instead of exiting the process, restoring the original
-// afterwards. It reports whether fn raised a fatal exit.
-func runWithFatalRecovery(fn func()) (fatal bool) {
+// afterwards. It returns an error containing the panic and captured log
+// output, and whether the panic was a fatal exit. Tests must assert both the
+// fatal exit and the expected error, so unrelated panics cannot pass.
+func runWithFatalRecovery(fn func()) (err error, fatal bool) {
 	originalExitFunc := logger.ExitFunc
+	originalOutput := logger.Out
+	var logs bytes.Buffer
 	logger.ExitFunc = func(code int) {
-		panic(fmt.Sprintf("fatal exit with code %d", code))
+		panic(fatalExitPanic{code: code})
 	}
+	logger.SetOutput(&logs)
 	defer func() {
 		logger.ExitFunc = originalExitFunc
+		logger.SetOutput(originalOutput)
 		if r := recover(); r != nil {
-			fatal = strings.Contains(fmt.Sprint(r), "fatal exit with code")
+			err = fmt.Errorf("%v\n%s", r, logs.String())
+			_, fatal = r.(fatalExitPanic)
 		}
 	}()
 	fn()
-	return false
+	return nil, false
+}
+
+func assertFatalDownload(t *testing.T, err error, fatal bool, requests *atomic.Int32) {
+	t.Helper()
+	require.Error(t, err, "a failed engine download should be fatal")
+	assert.True(t, fatal, "expected a fatal exit, got: %v", err)
+	assert.Contains(t, err.Error(), "fatal exit with code 1")
+	assert.Contains(t, err.Error(), "failed to fetch binary")
+	assert.Contains(t, err.Error(), "status code: 404")
+	assert.Greater(t, requests.Load(), int32(0), "expected the failing download endpoint to be requested")
 }
 
 func TestEngine_PullFailureOnStart(t *testing.T) {
@@ -182,7 +211,7 @@ func TestEngine_PullFailureOnStart(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			pullPolicy := tt.pullPolicy
-			serveFailingBinary(t)
+			requests := serveFailingBinary(t)
 
 			provider := NewProvider("1.2.3", t.TempDir())
 			mockEngine := provider.Build(t.TempDir(), engine.StartOptions{
@@ -194,10 +223,10 @@ func TestEngine_PullFailureOnStart(t *testing.T) {
 			})
 
 			originalExitFunc := logger.ExitFunc
-			fatal := runWithFatalRecovery(func() {
+			err, fatal := runWithFatalRecovery(func() {
 				_ = mockEngine.Start(&sync.WaitGroup{})
 			})
-			assert.True(t, fatal, "a failed engine download on start should be fatal")
+			assertFatalDownload(t, err, fatal, requests)
 			assert.Equal(t, fmt.Sprintf("%p", originalExitFunc), fmt.Sprintf("%p", logger.ExitFunc),
 				"ExitFunc should be restored after recovery")
 		})
@@ -205,36 +234,20 @@ func TestEngine_PullFailureOnStart(t *testing.T) {
 }
 
 func TestEngine_PullFailureOnRestart(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("placeholder engine binary is a POSIX shell script")
-	}
-
-	serveFreshBinary(t)
-
-	binDir := t.TempDir()
-	binaryPath := filepath.Join(binDir, binaryName)
-	provider := NewProvider("1.2.3", binDir)
-	mockEngine := provider.Build(t.TempDir(), engine.StartOptions{
+	requests := serveFailingBinary(t)
+	provider := NewProvider("1.2.3", t.TempDir())
+	// Use an engine with no running process so this test exercises only the
+	// restart provisioning path and leaves no child process or wait state behind.
+	mockEngine := NewNativeMockEngine(t.TempDir(), engine.StartOptions{
 		Port:       8080,
 		Version:    "1.2.3",
 		PullPolicy: engine.PullIfNotPresent,
-		Detach:     engine.DetachNow,
-		DetachLog:  filepath.Join(t.TempDir(), "mock.log"),
+	}, provider)
+
+	err, fatal := runWithFatalRecovery(func() {
+		mockEngine.Restart(&sync.WaitGroup{})
 	})
-
-	wg := &sync.WaitGroup{}
-	require.True(t, mockEngine.Start(wg), "engine should start")
-
-	// the binary disappears and the download now fails, so the restart's
-	// re-provisioning (PullSkip only skips a satisfied provider) must fail
-	require.NoError(t, os.Remove(binaryPath))
-	serveFailingBinary(t)
-
-	fatal := runWithFatalRecovery(func() {
-		mockEngine.Restart(wg)
-	})
-	assert.True(t, fatal, "a failed engine download on restart should be fatal")
-	// Restart fatals before wg.Done, so do not wait on wg here
+	assertFatalDownload(t, err, fatal, requests)
 }
 
 func assertFileContent(t *testing.T, path string, want string) {

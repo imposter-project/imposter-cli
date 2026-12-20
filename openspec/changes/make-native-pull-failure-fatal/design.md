@@ -10,7 +10,7 @@ The `honour-pull-on-up` design documented this asymmetry as intentional ("The na
 
 **Goals:**
 - A failed `engine.EnsureProvided` in the native engine terminates the process with a fatal error, on start and on restart, matching the Docker and JVM engines.
-- A test pins the behaviour for a failing native engine download on start.
+- Tests pin the behaviour for failing native engine downloads on start and restart.
 
 **Non-Goals:**
 - Changing `engine.EnsureProvided`, pull-policy semantics, or restart behaviour (`PullSkip`).
@@ -25,7 +25,7 @@ Replace the `logger.Errorf` + `return false` in `startWithOptions` with `logger.
 
 ### Test with a fatal-recovery harness local to the native package
 
-`logger.Fatal` calls `os.Exit` via the logger's `ExitFunc`. The `cmd` package already has such a harness (`runWithRecovery` in `cmd/common.go`), but the native package cannot import `cmd` (it would be a cycle). The test therefore installs its own temporary `ExitFunc` that panics with the exit code, recovers in the test, asserts the fatal was raised, and restores the original `ExitFunc` afterwards. The failing download is simulated by pointing the package-level `downloadConfig` at an `httptest` server that returns 404, reusing the pattern from `serveFreshBinary` in `engine_pull_test.go`, with an empty binary directory so provisioning must fetch. *Alternative considered:* extracting a shared harness into `internal/logging` — rejected as unnecessary indirection for a single test in one package; the existing `cmd` harness stays where it is.
+`logger.Fatal` calls `os.Exit` via the logger's `ExitFunc`. The `cmd` package already has such a harness (`runWithRecovery` in `cmd/common.go`), but the native package cannot import `cmd` (it would be a cycle). The test therefore installs its own temporary `ExitFunc` that panics with a typed fatal-exit value, captures the log output, and restores the original `ExitFunc` and output afterwards. Tests assert the fatal exit, the provisioning/download error in the captured log, and a request to the failing endpoint, so an unrelated fatal cannot satisfy them. The failing download is simulated by pointing the package-level `downloadConfig` at an `httptest` server that returns 404. The restart test uses an engine with no running process, avoiding child-process and `WaitGroup` cleanup issues while still exercising `Restart`'s re-provisioning path. *Alternative considered:* extracting a shared harness into `internal/logging` — rejected as unnecessary indirection for these tests; the existing `cmd` harness stays where it is.
 
 ## Risks / Trade-offs
 

@@ -3,7 +3,7 @@
 ## 1. Native engine fatal on provisioning failure
 
 - [x] 1.1 Make a failed `engine.EnsureProvided` in the native engine's `startWithOptions` fatal (`logger.Fatal`) instead of logging and returning `false`, matching the Docker and JVM engines; verify with `go test ./internal/engine/native -run TestEngine_PullFailureOnStart`
-- [x] 1.2 Add `TestEngine_PullFailureOnStart` in `internal/engine/native/engine_pull_test.go`: point `downloadConfig` at a local test server that fails the download, start the native engine with an empty binary directory, and assert via a fatal-recovery harness (temporary logger `ExitFunc` that panics, restored afterwards) that start fatals rather than returning; verify the test fails against the previous error handling and passes with the change
+- [x] 1.2 Add start and restart failure tests in `internal/engine/native/engine_pull_test.go`: point `downloadConfig` at a local test server that fails the download, and assert via a fatal-recovery harness that the fatal exit, captured provisioning error and failing endpoint request are all present; the restart test uses an engine with no running process to avoid cleanup issues; verify the tests fail against the previous error handling and pass with the change
 
 ## 2. Verification
 

@@ -36,7 +36,7 @@ Each engine's `startWithOptions` calls the helper with `options.PullPolicy` befo
 
 ### Shared `engine.RestartOptions(options)` helper
 
-The three identical "copy options and set `PullSkip`" blocks in `Restart` are replaced by one helper. Restarts therefore never pull, whatever policy the mock was started with.
+The three identical "copy options and set `PullSkip`" blocks in `Restart` are replaced by one helper. Restarts therefore reuse a satisfied engine without pulling again, whatever policy the mock was started with. If the engine is no longer satisfied, provisioning still runs and any failure is fatal.
 
 ### Shared `resolvePullPolicy(forcePull)` in `cmd`
 
@@ -44,7 +44,7 @@ The three identical "copy options and set `PullSkip`" blocks in `Restart` are re
 
 ### Error handling
 
-The docker and jvm engines treat a failed provision as fatal, as they already do. The native engine logs the error and returns `false` from `Start`, consistent with how it already handles a failure to start its process.
+All three engines treat a failed provision as fatal, so a failed pull terminates the process on start or restart.
 
 ## Risks / Trade-offs
 
