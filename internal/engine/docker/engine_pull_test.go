@@ -44,10 +44,10 @@ func TestEngine_PullPolicyOnStart(t *testing.T) {
 	tests := []struct {
 		name       string
 		pullPolicy engine.PullPolicy
-		wantPulls  int
+		wantPull   bool
 	}{
-		{name: "--pull re-pulls an already cached image", pullPolicy: engine.PullAlways, wantPulls: 1},
-		{name: "default policy reuses an already cached image", pullPolicy: engine.PullIfNotPresent, wantPulls: 0},
+		{name: "--pull re-pulls an already cached image", pullPolicy: engine.PullAlways, wantPull: true},
+		{name: "default policy reuses an already cached image", pullPolicy: engine.PullIfNotPresent, wantPull: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -68,7 +68,14 @@ func TestEngine_PullPolicyOnStart(t *testing.T) {
 			wg := &sync.WaitGroup{}
 			startedAt := time.Now()
 			require.True(t, mockEngine.Start(wg), "engine should start")
-			assert.Equal(t, tt.wantPulls, countImagePulls(t, startedAt), "unexpected image pulls on start")
+			// the daemon may emit more than one pull event for a single
+			// pull, so assert a pull happened rather than an exact count
+			pulls := countImagePulls(t, startedAt)
+			if tt.wantPull {
+				assert.Greater(t, pulls, 0, "expected the engine image to be pulled on start")
+			} else {
+				assert.Equal(t, 0, pulls, "unexpected image pulls on start")
+			}
 
 			// a restart on config change must never pull again
 			restartedAt := time.Now()
