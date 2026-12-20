@@ -51,6 +51,7 @@ func TestEngine_PullPolicyOnStart(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			skipIfDockerDaemonUnavailable(t)
 			// make sure the image is already cached locally
 			require.NoError(t, getProvider(engine.EngineTypeDockerCore, pullTestVersion).Provide(engine.PullIfNotPresent))
 			if tt.pullPolicy == engine.PullAlways {
@@ -77,6 +78,16 @@ func TestEngine_PullPolicyOnStart(t *testing.T) {
 			mockEngine.Stop(wg)
 			wg.Wait()
 		})
+	}
+}
+
+// skipIfDockerDaemonUnavailable skips the test when no Docker daemon is
+// reachable, as the engine and the event counting both need one.
+func skipIfDockerDaemonUnavailable(t *testing.T) {
+	ctx, cli, err := buildCliClient()
+	require.NoError(t, err)
+	if _, err := cli.Ping(ctx); err != nil {
+		t.Skipf("docker daemon unavailable: %v", err)
 	}
 }
 

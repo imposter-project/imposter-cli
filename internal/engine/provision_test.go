@@ -71,6 +71,13 @@ func TestEnsureProvided(t *testing.T) {
 		err := EnsureProvided(provisioner, PullAlways)
 		assert.EqualError(t, err, "pull failed")
 	})
+
+	t.Run("propagates provider errors when fetching an unsatisfied engine", func(t *testing.T) {
+		provisioner := &recordingProvisioner{err: errors.New("pull failed")}
+		err := EnsureProvided(provisioner, PullIfNotPresent)
+		assert.EqualError(t, err, "pull failed")
+		assert.Equal(t, []PullPolicy{PullIfNotPresent}, provisioner.provided)
+	})
 }
 
 func TestRestartOptions(t *testing.T) {
