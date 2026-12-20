@@ -116,6 +116,21 @@ The CLI SHALL select the engine type from `-t`/`--engine-type`, then from config
 - **THEN** the mock is restarted using the engine fetched on start, without pulling it again while that engine remains available
 - **AND** if the engine must be provisioned again and provisioning fails, the CLI exits with a fatal error
 
+### Requirement: Failed engine provisioning is fatal
+When provisioning an engine fails on start, the CLI MUST exit with a fatal error for every engine type, including the native engine. This applies on restart as well as on initial start.
+
+#### Scenario: Native engine download fails on start
+- **WHEN** the native engine binary cannot be downloaded or fetched and the user runs `imposter up -t native`
+- **THEN** the CLI exits with a fatal error and does not start a mock
+
+#### Scenario: Native engine provisioning fails on restart
+- **WHEN** a running native mock is restarted and provisioning the engine fails
+- **THEN** the CLI exits with a fatal error instead of continuing with no mock running
+
+#### Scenario: Provisioning failure is fatal for other engine types
+- **WHEN** provisioning the Docker image or JVM engine fails on start or restart
+- **THEN** the CLI exits with a fatal error, as it already does
+
 ### Requirement: Listening port and health check
 The mock SHALL listen on the port given by `-p`/`--port` (default `8080`). After starting the engine (except with `--detach=now`), the CLI SHALL poll `http://localhost:<port>/system/status` until it returns HTTP 200, for up to the configured `startTimeout` in seconds (default 30 seconds). If the timeout elapses, the CLI MUST stop the mock it started and exit with a non-zero status.
 
