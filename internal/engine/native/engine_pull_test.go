@@ -20,6 +20,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -132,6 +133,73 @@ func TestEngine_PullPolicyOnStart(t *testing.T) {
 
 			mockEngine.Stop(wg)
 			wg.Wait()
+		})
+	}
+}
+
+// serveFailingBinary points the native engine's downloads at a server that
+// always fails, so provisioning cannot fetch the engine binary.
+func serveFailingBinary(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	originalConfig := downloadConfig
+	downloadConfig = library.NewDownloadConfig(server.URL+"/latest", server.URL+"/v%s", false)
+	t.Cleanup(func() { downloadConfig = originalConfig })
+}
+
+// runWithFatalRecovery runs fn with the logger's exit function replaced by
+// one that panics instead of exiting the process, restoring the original
+// afterwards. It reports whether fn raised a fatal exit.
+func runWithFatalRecovery(fn func()) (fatal bool) {
+	originalExitFunc := logger.ExitFunc
+	logger.ExitFunc = func(code int) {
+		panic(fmt.Sprintf("fatal exit with code %d", code))
+	}
+	defer func() {
+		logger.ExitFunc = originalExitFunc
+		if r := recover(); r != nil {
+			fatal = strings.Contains(fmt.Sprint(r), "fatal exit with code")
+		}
+	}()
+	fn()
+	return false
+}
+
+func TestEngine_PullFailureOnStart(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("placeholder engine binary is a POSIX shell script")
+	}
+
+	for _, tt := range []struct {
+		name       string
+		pullPolicy engine.PullPolicy
+	}{
+		{name: "default policy", pullPolicy: engine.PullIfNotPresent},
+		{name: "--pull", pullPolicy: engine.PullAlways},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pullPolicy := tt.pullPolicy
+			serveFailingBinary(t)
+
+			provider := NewProvider("1.2.3", t.TempDir())
+			mockEngine := provider.Build(t.TempDir(), engine.StartOptions{
+				Port:       8080,
+				Version:    "1.2.3",
+				PullPolicy: pullPolicy,
+				Detach:     engine.DetachNow,
+				DetachLog:  filepath.Join(t.TempDir(), "mock.log"),
+			})
+
+			originalExitFunc := logger.ExitFunc
+			fatal := runWithFatalRecovery(func() {
+				_ = mockEngine.Start(&sync.WaitGroup{})
+			})
+			assert.True(t, fatal, "a failed engine download on start should be fatal")
+			assert.Equal(t, fmt.Sprintf("%p", originalExitFunc), fmt.Sprintf("%p", logger.ExitFunc),
+				"ExitFunc should be restored after recovery")
 		})
 	}
 }
