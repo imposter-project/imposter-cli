@@ -83,12 +83,7 @@ If CONFIG_DIR is not specified, the current working directory is used.`,
 		// Search for CLI config files in the mock config dir.
 		config2.MergeCliConfigIfExists(configDir)
 
-		var pullPolicy engine.PullPolicy
-		if upFlags.forcePull {
-			pullPolicy = engine.PullAlways
-		} else {
-			pullPolicy = engine.PullIfNotPresent
-		}
+		pullPolicy := resolvePullPolicy(upFlags.forcePull)
 
 		engineType := engine.GetConfiguredTypeWithVersion(upFlags.engineType, upFlags.engineVersion)
 		lib := engine.GetLibrary(engineType)
@@ -124,6 +119,16 @@ If CONFIG_DIR is not specified, the current working directory is used.`,
 
 		start(&lib, startOptions, configDir, restartOnChange)
 	},
+}
+
+// resolvePullPolicy maps a 'force pull' flag to the pull policy used to
+// provision the engine. Forcing a pull re-fetches the engine image or
+// binary even if it is already cached.
+func resolvePullPolicy(forcePull bool) engine.PullPolicy {
+	if forcePull {
+		return engine.PullAlways
+	}
+	return engine.PullIfNotPresent
 }
 
 // applyDetachOptions resolves the detach-related flags onto startOptions
@@ -172,7 +177,7 @@ func init() {
 	upCmd.Flags().StringVarP(&upFlags.engineType, "engine-type", "t", "", "Imposter engine type (valid: docker,native,jvm - default \"docker\")")
 	upCmd.Flags().StringVarP(&upFlags.engineVersion, "version", "v", "", "Imposter engine version, e.g. \"5.21.3\", \"4\" or \"5\" (latest of that engine line) or \"latest\" (default \"latest\")")
 	upCmd.Flags().IntVarP(&upFlags.port, "port", "p", 8080, "Port on which to listen")
-	upCmd.Flags().BoolVar(&upFlags.forcePull, "pull", false, "Force engine pull")
+	upCmd.Flags().BoolVar(&upFlags.forcePull, "pull", false, "Force engine pull, even if the engine image or binary is already cached")
 	upCmd.Flags().BoolVar(&upFlags.restartOnChange, "auto-restart", true, "Automatically restart when config dir contents change")
 	upCmd.Flags().BoolVarP(&upFlags.scaffoldMissing, "scaffold", "s", false, "Scaffold Imposter configuration for all OpenAPI and WSDL files")
 	upCmd.Flags().StringVar(&upFlags.deduplicate, "deduplicate", "", "Override deduplication ID for replacement of containers")
