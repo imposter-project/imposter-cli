@@ -204,6 +204,39 @@ func TestEngine_PullFailureOnStart(t *testing.T) {
 	}
 }
 
+func TestEngine_PullFailureOnRestart(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("placeholder engine binary is a POSIX shell script")
+	}
+
+	serveFreshBinary(t)
+
+	binDir := t.TempDir()
+	binaryPath := filepath.Join(binDir, binaryName)
+	provider := NewProvider("1.2.3", binDir)
+	mockEngine := provider.Build(t.TempDir(), engine.StartOptions{
+		Port:       8080,
+		Version:    "1.2.3",
+		PullPolicy: engine.PullIfNotPresent,
+		Detach:     engine.DetachNow,
+		DetachLog:  filepath.Join(t.TempDir(), "mock.log"),
+	})
+
+	wg := &sync.WaitGroup{}
+	require.True(t, mockEngine.Start(wg), "engine should start")
+
+	// the binary disappears and the download now fails, so the restart's
+	// re-provisioning (PullSkip only skips a satisfied provider) must fail
+	require.NoError(t, os.Remove(binaryPath))
+	serveFailingBinary(t)
+
+	fatal := runWithFatalRecovery(func() {
+		mockEngine.Restart(wg)
+	})
+	assert.True(t, fatal, "a failed engine download on restart should be fatal")
+	// Restart fatals before wg.Done, so do not wait on wg here
+}
+
 func assertFileContent(t *testing.T, path string, want string) {
 	content, err := os.ReadFile(path)
 	require.NoError(t, err)
