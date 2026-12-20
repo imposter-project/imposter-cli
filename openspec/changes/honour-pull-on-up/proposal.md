@@ -24,5 +24,5 @@ None.
 ## Impact
 
 - Code: `cmd/up.go` (pull policy resolution and flag help), `cmd/engine_pull.go` (shares the pull policy resolution), `internal/engine` (a shared provisioning helper used on start and on restart), and the docker, jvm and native engines in `internal/engine/docker`, `internal/engine/jvm` and `internal/engine/native`.
-- Behaviour: `imposter up --pull` now makes a registry request (docker) or download (jvm, native) on every start, so it needs network access to the registry or release host even when the engine is cached. A failed pull is fatal, as it already is when the engine is missing.
-- No change to `imposter engine pull`, the sealed `unpacked` distribution, the `awslambda` engine, or `imposter bundle`.
+- Behaviour: `imposter up --pull` now makes a registry request (docker) or download (jvm, native) on every start, so it needs network access to the registry or release host even when the engine is cached. A failed pull is fatal for the docker and jvm engines; the native engine logs the error and `up` exits non-zero.
+- No change to `imposter engine pull`, the `awslambda` engine, or `imposter bundle`. The sealed `unpacked` distribution now goes through the shared provisioning helper, but its provider ignores the pull policy and only checks that its distribution directory exists, so its behaviour is unchanged.

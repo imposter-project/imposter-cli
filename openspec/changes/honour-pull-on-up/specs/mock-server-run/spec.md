@@ -27,10 +27,25 @@ The CLI SHALL select the engine type from `-t`/`--engine-type`, then from config
 - **AND** the user runs `imposter up -t native -v 5.21.3 --pull`
 - **THEN** the binary is downloaded again and the downloaded binary is used to start the mock
 
+#### Scenario: Forced pull re-downloads a cached JVM engine
+- **WHEN** JVM engine version `4.9.1` is already cached
+- **AND** the user runs `imposter up -t jvm -v 4.9.1 --pull`
+- **THEN** the JAR is downloaded again and the downloaded JAR is used to start the mock
+
 #### Scenario: Cached engine reused without forced pull
 - **WHEN** JVM engine version `4.9.1` is already cached
 - **AND** the user runs `imposter up -t jvm -v 4.9.1` without `--pull`
 - **THEN** the cached JAR is used and no download takes place
+
+#### Scenario: Cached Docker image reused without forced pull
+- **WHEN** the image `outofcoffee/imposter:4.9.1` is already present locally
+- **AND** the user runs `imposter up -t docker -v 4.9.1` without `--pull`
+- **THEN** the cached image is used and no pull takes place
+
+#### Scenario: Cached native binary reused without forced pull
+- **WHEN** native engine version `5.21.3` is already cached
+- **AND** the user runs `imposter up -t native -v 5.21.3` without `--pull`
+- **THEN** the cached binary is used and no download takes place
 
 #### Scenario: Restart after a forced pull does not pull again
 - **WHEN** the user runs `imposter up --pull` and the mock has started

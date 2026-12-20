@@ -7,7 +7,7 @@ See proposal.md for motivation. `cmd/up.go` already maps `--pull` to `engine.Pul
 - The docker engine provisions its image with a hard-coded `PullIfNotPresent`, and only when the provider is not yet satisfied.
 - The jvm and native engines never provision on start; their providers provision lazily with `PullIfNotPresent` inside `GetStartCommand`.
 
-Each provider's `Provide(policy)` already implements `PullAlways` correctly (this is what `imposter engine pull --force` uses), so no provider changes are needed.
+The docker image provider, the JVM single-jar provider and the native provider already implement `PullAlways` (this is what `imposter engine pull --force` uses), so no provider changes are needed for them. Two exceptions are deliberate and unchanged: the single-jar provider ignores the policy when a `jvm.jarFile` override is set, and the unpacked distribution provider ignores the policy entirely and only checks that its distribution directory exists.
 
 ## Goals / Non-Goals
 
@@ -49,5 +49,5 @@ The docker and jvm engines treat a failed provision as fatal, as they already do
 ## Risks / Trade-offs
 
 - [`--pull` now needs the registry or release host to be reachable even when the engine is cached, and a failed pull stops `up`] → This is what the flag promises. Users who want to reuse the cached engine simply omit `--pull`.
-- [Re-downloading a native binary or JVM JAR over the cached file while another mock is running from it] → The same risk already exists with `imposter engine pull --force`. Downloads are written to a temporary file first and then moved into place.
+- [Re-downloading a native binary or JVM JAR over the cached file while another mock is running from it] → The same risk already exists with `imposter engine pull --force`. The JVM JAR is downloaded to a temporary file first and then moved into place, and the native archive is likewise downloaded to a temporary file before being moved; however, the extracted native binary is written directly over the cached binary, so a running mock can observe a partially extracted file.
 - [Docker integration test depends on Docker Hub] → The docker `--pull` test checks the registry first and skips if it cannot pull (for example, under rate limiting), rather than aborting the test binary through the engine's fatal error.
