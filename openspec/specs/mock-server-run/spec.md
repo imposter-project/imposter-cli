@@ -113,7 +113,23 @@ The CLI SHALL select the engine type from `-t`/`--engine-type`, then from config
 #### Scenario: Restart after a forced pull does not pull again
 - **WHEN** the user runs `imposter up --pull` and the mock has started
 - **AND** a configuration file is then edited, triggering an automatic restart
-- **THEN** the mock is restarted using the engine fetched on start, without pulling it again
+- **THEN** the mock is restarted using the engine fetched on start, without pulling it again while that engine remains available
+- **AND** if the engine must be provisioned again and provisioning fails, the CLI exits with a fatal error
+
+### Requirement: Failed engine provisioning is fatal
+When provisioning an engine fails on start, the CLI MUST exit with a fatal error for every engine type, including the native engine. This applies on restart as well as on initial start.
+
+#### Scenario: Native engine download fails on start
+- **WHEN** the native engine binary cannot be downloaded or fetched and the user runs `imposter up -t native`
+- **THEN** the CLI exits with a fatal error and does not start a mock
+
+#### Scenario: Native engine provisioning fails on restart
+- **WHEN** a running native mock is restarted and provisioning the engine fails
+- **THEN** the CLI exits with a fatal error instead of continuing with no mock running
+
+#### Scenario: Provisioning failure is fatal for other engine types
+- **WHEN** provisioning the Docker image or JVM engine fails on start or restart
+- **THEN** the CLI exits with a fatal error, as it already does
 
 ### Requirement: Listening port and health check
 The mock SHALL listen on the port given by `-p`/`--port` (default `8080`). After starting the engine (except with `--detach=now`), the CLI SHALL poll `http://localhost:<port>/system/status` until it returns HTTP 200, for up to the configured `startTimeout` in seconds (default 30 seconds). If the timeout elapses, the CLI MUST stop the mock it started and exit with a non-zero status.
@@ -216,7 +232,7 @@ Without `-d`/`--detach`, the CLI SHALL run the mock in the foreground, showing t
 - **THEN** the CLI exits
 
 ### Requirement: Automatic restart on configuration change
-With `--auto-restart` (default true) and in foreground mode, once the mock has started successfully the CLI SHALL watch the configuration directory recursively and, when its contents change, restart the mock with the same options without re-fetching the engine. A burst of changes within about one second SHALL trigger a single restart. When detaching, auto-restart SHALL be disabled with a warning.
+With `--auto-restart` (default true) and in foreground mode, once the mock has started successfully the CLI SHALL watch the configuration directory recursively and, when its contents change, restart the mock with the same options, reusing a satisfied engine without re-fetching it. If provisioning is required and fails, the CLI MUST exit with a fatal error. A burst of changes within about one second SHALL trigger a single restart. When detaching, auto-restart SHALL be disabled with a warning.
 
 #### Scenario: Configuration file edited
 - **WHEN** a foreground mock is running and the user edits a file in the configuration directory

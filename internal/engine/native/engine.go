@@ -46,8 +46,7 @@ func (g *NativeMockEngine) startWithOptions(wg *sync.WaitGroup, options engine.S
 		logger.Warnf("native engine does not support directory mounts - these will be ignored")
 	}
 	if err := engine.EnsureProvided(g.provider, options.PullPolicy); err != nil {
-		logger.Errorf("failed to provide native mock engine: %v", err)
-		return false
+		logger.Fatal(err)
 	}
 	env := g.buildEnv(options)
 	command := (*g.provider).GetStartCommand([]string{}, env)
