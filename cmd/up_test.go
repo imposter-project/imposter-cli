@@ -202,9 +202,8 @@ func Test_applyDebugOptions(t *testing.T) {
 	t.Run("invalid address returns an error", func(t *testing.T) {
 		host, err := applyDebugOptions(true, "localhost", true)
 
-		assert.Error(t, err)
 		assert.Empty(t, host)
-		assert.Contains(t, err.Error(), "must be an IP address")
+		assert.EqualError(t, err, `invalid --debug-host "localhost": must be an IP address`)
 	})
 
 	t.Run("debug host without debug mode is ignored with a warning", func(t *testing.T) {
@@ -218,4 +217,46 @@ func Test_applyDebugOptions(t *testing.T) {
 		assert.Contains(t, logs.String(), "ignored without --debug-mode")
 		assert.NotContains(t, logs.String(), "without authentication")
 	})
+
+	t.Run("no warning for ordinary non-debug use", func(t *testing.T) {
+		var logs bytes.Buffer
+		logger.SetOutput(&logs)
+
+		host, err := applyDebugOptions(false, engine.DefaultDebugHost, false)
+
+		assert.NoError(t, err)
+		assert.Equal(t, engine.DefaultDebugHost, host)
+		assert.Empty(t, logs.String())
+	})
+}
+
+func TestUpCmdRejectsInvalidDebugHostBeforeConfiguration(t *testing.T) {
+	originalDebugMode := upFlags.debugMode
+	originalDebugHost := upFlags.debugHost
+	flag := upCmd.Flags().Lookup("debug-host")
+	if !assert.NotNil(t, flag) {
+		return
+	}
+	originalChanged := flag.Changed
+	originalOutput := logger.Out
+	t.Cleanup(func() {
+		upFlags.debugMode = originalDebugMode
+		upFlags.debugHost = originalDebugHost
+		flag.Changed = originalChanged
+		logger.SetOutput(originalOutput)
+	})
+
+	upFlags.debugMode = true
+	upFlags.debugHost = "not-an-ip"
+	flag.Changed = true
+	var logs bytes.Buffer
+	logger.SetOutput(&logs)
+
+	err := runWithRecovery(func() { upCmd.Run(upCmd, nil) })
+
+	assert.Error(t, err)
+	assert.Contains(t, logs.String(), "invalid --debug-host")
+	assert.Contains(t, logs.String(), "not-an-ip")
+	assert.Contains(t, logs.String(), "must be an IP address")
+	assert.NotContains(t, logs.String(), "No Imposter configuration files")
 }
