@@ -43,7 +43,7 @@ Allow the environment options passed to `engine.BuildEnv` to override the debug 
 
 ### Validate and warn at the command boundary
 
-Apply debug options immediately after constructing `StartOptions` and before detach handling or engine startup. This keeps IP validation, ignored-option warnings and non-loopback warnings in one testable command helper rather than duplicating them across engines.
+Apply debug options at command entry, before configuration processing, version resolution or plugin provisioning; carry the resolved address on `StartOptions`. This keeps IP validation, ignored-option warnings and non-loopback warnings in one testable command helper rather than duplicating them across engines.
 
 ## Risks / Trade-offs
 

@@ -209,3 +209,64 @@ func TestBuildEnvFromParent(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildEnvDebugHost(t *testing.T) {
+	t.Setenv("JAVA_TOOL_OPTIONS", "")
+	const agentPrefix = "JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address="
+
+	tests := []struct {
+		name        string
+		options     StartOptions
+		envOptions  EnvOptions
+		wantAddress string
+	}{
+		{
+			name:        "empty host defaults to loopback",
+			options:     StartOptions{DebugMode: true},
+			wantAddress: "127.0.0.1:8000",
+		},
+		{
+			name:        "custom wildcard host",
+			options:     StartOptions{DebugMode: true, DebugHost: "0.0.0.0"},
+			wantAddress: "0.0.0.0:8000",
+		},
+		{
+			name:        "IPv6 loopback host",
+			options:     StartOptions{DebugMode: true, DebugHost: "::1"},
+			wantAddress: "[::1]:8000",
+		},
+		{
+			name:        "listener override takes precedence",
+			options:     StartOptions{DebugMode: true, DebugHost: "127.0.0.1"},
+			envOptions:  EnvOptions{DebugListenHost: "0.0.0.0"},
+			wantAddress: "0.0.0.0:8000",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := BuildEnv(tt.options, tt.envOptions)
+			want := agentPrefix + tt.wantAddress
+			found := false
+			for _, value := range env {
+				if value == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("BuildEnv() = %v, want %q", env, want)
+			}
+		})
+	}
+}
+
+func TestBuildEnvDebugDisabled(t *testing.T) {
+	t.Setenv("JAVA_TOOL_OPTIONS", "")
+	env := BuildEnv(StartOptions{DebugHost: "0.0.0.0"}, EnvOptions{})
+	for _, value := range env {
+		if strings.HasPrefix(value, "JAVA_TOOL_OPTIONS=-agentlib:jdwp") {
+			t.Fatalf("BuildEnv() included a debug agent while debug mode was disabled: %v", env)
+		}
+	}
+}

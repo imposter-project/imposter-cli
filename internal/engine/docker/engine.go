@@ -43,6 +43,7 @@ import (
 const containerConfigDir = "/opt/imposter/config"
 const containerPluginDir = "/opt/imposter/plugins"
 const containerFileCacheDir = "/tmp/imposter-cache"
+const containerDebugHost = "0.0.0.0"
 const removalTimeoutSec = 5
 
 var logger = logging.GetLogger()
@@ -157,11 +158,15 @@ func buildPorts(options engine.StartOptions) (nat.PortSet, nat.PortMap) {
 	for hp, cp := range ports {
 		containerPort := nat.Port(fmt.Sprintf("%d/tcp", cp))
 		hostPort := fmt.Sprintf("%d", hp)
+		hostIP := "0.0.0.0"
+		if options.DebugMode && hp == engine.DefaultDebugPort && options.Port != engine.DefaultDebugPort {
+			hostIP = engine.ResolveDebugHost(options)
+		}
 
 		exposedPorts[containerPort] = struct{}{}
 		portBindings[containerPort] = []nat.PortBinding{
 			{
-				HostIP:   "0.0.0.0",
+				HostIP:   hostIP,
 				HostPort: hostPort,
 			},
 		}
@@ -170,7 +175,11 @@ func buildPorts(options engine.StartOptions) (nat.PortSet, nat.PortMap) {
 }
 
 func buildEnv(options engine.StartOptions, useEnvConfig bool) []string {
-	env := engine.BuildEnv(options, engine.EnvOptions{IncludeHome: false, IncludePath: false})
+	env := engine.BuildEnv(options, engine.EnvOptions{
+		IncludeHome:     false,
+		IncludePath:     false,
+		DebugListenHost: containerDebugHost,
+	})
 	if useEnvConfig {
 		env = append(env,
 			"IMPOSTER_CONFIG_DIR="+containerConfigDir,
