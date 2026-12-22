@@ -69,6 +69,12 @@ The matching engine type constants live on the `engine` package:
 - `engine.EngineTypeJvmSingleJar` (paired with `jvm.EnableEngine()`)
 - `engine.EngineTypeNative` (paired with `native.EnableEngine()`)
 
+## Debug binding
+
+SDK callers that set `DebugMode` can set `DebugHost` to the required listener IP address. An empty `DebugHost` defaults to `127.0.0.1`. For Docker engines, the container listener remains on `0.0.0.0` so port forwarding works, while the host-side debug port uses `DebugHost`.
+
+JDWP is unauthenticated and permits code execution. Only use a non-loopback `DebugHost` on trusted networks.
+
 ## Learn more
 
 - [Configuration reference](https://docs.imposter.sh/configuration/)

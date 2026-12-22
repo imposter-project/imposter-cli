@@ -26,9 +26,11 @@ import (
 	"github.com/imposter-project/imposter-cli/internal/stringutil"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,6 +52,7 @@ var upFlags = struct {
 	dirMounts           []string
 	recursiveConfigScan bool
 	debugMode           bool
+	debugHost           string
 	detach              string
 	logFile             string
 	idFile              string
@@ -64,6 +67,11 @@ var upCmd = &cobra.Command{
 If CONFIG_DIR is not specified, the current working directory is used.`,
 	Args: cobra.RangeArgs(0, 1),
 	Run: func(cmd *cobra.Command, args []string) {
+		debugHost, err := applyDebugOptions(upFlags.debugMode, upFlags.debugHost, cmd.Flags().Changed("debug-host"))
+		if err != nil {
+			logger.Fatal(err)
+		}
+
 		injectExplicitEnvironment(upFlags.environment)
 
 		var configDir string
@@ -114,11 +122,37 @@ If CONFIG_DIR is not specified, the current working directory is used.`,
 			Environment:     buildStartEnvironment(upFlags.environment),
 			DirMounts:       upFlags.dirMounts,
 			DebugMode:       upFlags.debugMode,
+			DebugHost:       debugHost,
 		}
 		restartOnChange := applyDetachOptions(&startOptions, engineType, upFlags.detach, upFlags.logFile, upFlags.idFile, upFlags.restartOnChange)
 
 		start(&lib, startOptions, configDir, restartOnChange)
 	},
+}
+
+// applyDebugOptions validates the debug bind address and emits warnings before
+// any engine provisioning takes place.
+func applyDebugOptions(debugMode bool, debugHost string, debugHostChanged bool) (string, error) {
+	if debugHost == "" && !debugHostChanged {
+		debugHost = engine.DefaultDebugHost
+	}
+	ip := net.ParseIP(debugHost)
+	if ip == nil {
+		return "", fmt.Errorf("invalid --debug-host %q: must be an IP address", debugHost)
+	}
+
+	if !debugMode {
+		if debugHostChanged {
+			logger.Warn("--debug-host is ignored without --debug-mode")
+		}
+		return debugHost, nil
+	}
+
+	if !ip.IsLoopback() {
+		address := net.JoinHostPort(debugHost, strconv.Itoa(engine.DefaultDebugPort))
+		logger.Warnf("JVM debug agent will listen on %s without authentication; only use this on trusted networks", address)
+	}
+	return debugHost, nil
 }
 
 // resolvePullPolicy maps a 'force pull' flag to the pull policy used to
@@ -187,7 +221,8 @@ func init() {
 	upCmd.Flags().StringArrayVarP(&upFlags.environment, "env", "e", []string{}, "Explicit environment variables to set")
 	upCmd.Flags().StringArrayVar(&upFlags.dirMounts, "mount-dir", []string{}, "(Docker engine type only) Extra directory bind-mounts in the form HOST_PATH:CONTAINER_PATH (e.g. $HOME/somedir:/opt/imposter/somedir) or simply HOST_PATH, which will mount the directory at /opt/imposter/<dir>")
 	upCmd.Flags().BoolVarP(&upFlags.recursiveConfigScan, "recursive-config-scan", "r", false, "Scan for config files in subdirectories")
-	upCmd.Flags().BoolVar(&upFlags.debugMode, "debug-mode", false, fmt.Sprintf("Enable JVM debug mode and listen on port %v", engine.DefaultDebugPort))
+	upCmd.Flags().BoolVar(&upFlags.debugMode, "debug-mode", false, fmt.Sprintf("Enable JVM debug mode (unauthenticated) on port %v, loopback only by default", engine.DefaultDebugPort))
+	upCmd.Flags().StringVar(&upFlags.debugHost, "debug-host", engine.DefaultDebugHost, "IP address for the JVM debug listener and Docker debug-port publishing (only with --debug-mode; non-loopback addresses warn)")
 	upCmd.Flags().StringVarP(&upFlags.detach, "detach", "d", "", "Run the mock in the background and return control to the terminal. Optional mode: 'healthy' (default, wait for the healthcheck before detaching) or 'now' (detach immediately)")
 	upCmd.Flags().Lookup("detach").NoOptDefVal = "healthy"
 	upCmd.Flags().StringVar(&upFlags.logFile, "log-file", "", "(Process engine types only) File to write detached mock logs to (default ~/.imposter/logs/imposter-<port>.log)")

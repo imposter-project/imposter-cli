@@ -50,7 +50,10 @@ type StartOptions struct {
 	Environment     []string
 	DirMounts       []string
 	DebugMode       bool
-	Detach          DetachMode
+	// DebugHost is the IP address on which the JVM debug agent listens.
+	// Empty uses DefaultDebugHost.
+	DebugHost string
+	Detach    DetachMode
 	// DetachLog is the resolved absolute path that a detached process
 	// engine writes stdout/stderr to. Unused by the docker engine.
 	DetachLog string
@@ -78,6 +81,9 @@ func DefaultDetachLogPath(port int) (string, error) {
 type EnvOptions struct {
 	IncludeHome bool
 	IncludePath bool
+	// DebugListenHost overrides StartOptions.DebugHost for the engine listener.
+	// Empty uses StartOptions.DebugHost or DefaultDebugHost.
+	DebugListenHost string
 }
 
 type PullPolicy int
@@ -160,4 +166,7 @@ type ManagedMock struct {
 	Health MockHealth
 }
 
-const DefaultDebugPort = 8000
+const (
+	DefaultDebugPort = 8000
+	DefaultDebugHost = "127.0.0.1"
+)

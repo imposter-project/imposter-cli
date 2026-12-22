@@ -20,7 +20,9 @@ import (
 	"fmt"
 	"github.com/imposter-project/imposter-cli/internal/logging"
 	"github.com/imposter-project/imposter-cli/internal/stringutil"
+	"net"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -216,10 +218,23 @@ func SanitiseVersionOutput(s string) string {
 	return strings.TrimSpace(s)
 }
 
+// ResolveDebugHost returns the configured debug host or the loopback default.
+func ResolveDebugHost(options StartOptions) string {
+	if options.DebugHost == "" {
+		return DefaultDebugHost
+	}
+	return options.DebugHost
+}
+
 func BuildEnv(options StartOptions, envOptions EnvOptions) []string {
 	env := buildEnvFromParent(os.Environ(), options, envOptions)
 	if options.DebugMode {
-		env = append(env, fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=0.0.0.0:%v", DefaultDebugPort))
+		debugHost := envOptions.DebugListenHost
+		if debugHost == "" {
+			debugHost = ResolveDebugHost(options)
+		}
+		address := net.JoinHostPort(debugHost, strconv.Itoa(DefaultDebugPort))
+		env = append(env, fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=%s", address))
 	}
 	return env
 }
