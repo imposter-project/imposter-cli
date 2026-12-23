@@ -14,69 +14,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - chore(deps): bump actions/setup-java from 5 to 6
 - chore(deps): bump docker/login-action from 4.6.0 to 4.8.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.43.2 to 1.43.4
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.43.7 to 1.43.8
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.43.8 to 1.45.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.47.0 to 1.47.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.31 to 1.32.36
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.36 to 1.32.38
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.38 to 1.32.39
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.33.10 to 1.34.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.33.2 to 1.33.3
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.33.3 to 1.33.4
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.33.5 to 1.33.6
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.34.1 to 1.34.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.34 to 1.19.35
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.37 to 1.19.38
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.20.2 to 1.20.3
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.20.5 to 1.20.6
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.58.1 to 1.58.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.59.0 to 1.59.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.59.2 to 1.59.3
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.61.1 to 1.62.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.63.0 to 1.64.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.64.5 to 1.72.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.101.3 to 1.101.4
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.101.4 to 1.104.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.104.1 to 1.106.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.106.0 to 1.107.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.107.0 to 1.108.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.109.0 to 1.110.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.112.1 to 1.112.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.112.2 to 1.113.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.113.0 to 1.113.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.107.1 to 1.107.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.107.2 to 1.109.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.111.0 to 1.113.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.111.0 to 1.113.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.113.2 to 1.113.4
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.114.3 to 1.114.5
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.114.5 to 1.119.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.119.1 to 1.119.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/{config,credentials,sts}
+- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.43.2 to 1.51.1
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.31 to 1.34.2
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.32 to 1.22.2
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.56.1 to 1.72.1
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.101.0 to 1.113.1
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.106.0 to 1.119.2
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/sts from 1.45.2 to 1.57.2
 - chore(deps): bump github.com/docker/go-connections from 0.8.1 to 0.8.2
-- chore(deps): bump github.com/klauspost/compress from 1.18.7 to 1.20.2
-- chore(deps): bump github.com/moby/go-archive from 0.2.0 to 0.3.0
+- chore(deps): bump github.com/klauspost/compress from 1.18.6 to 1.20.2
+- chore(deps): bump github.com/moby/go-archive from 0.2.0 to 0.3.3
 - chore(deps): bump github.com/olekukonko/tablewriter from 1.1.4 to 1.1.5
-- chore(deps): bump github.com/shirou/gopsutil/v4 from 4.26.7 to 4.26.8
-- chore(deps): bump github.com/shirou/gopsutil/v4 from 4.26.8 to 4.26.9
+- chore(deps): bump github.com/shirou/gopsutil/v4 from 4.26.7 to 4.26.9
 - chore(deps): bump github.com/sirupsen/logrus from 1.9.4 to 1.10.2
-- chore(deps): bump github.com/stretchr/testify from 1.11.1 to 1.12.0
-- chore(deps): bump github.com/stretchr/testify from 1.12.0 to 1.12.1
-- chore(deps): bump github.com/testcontainers/testcontainers-go from 0.43.0 to 0.44.0
-- chore(deps): bump github.com/testcontainers/testcontainers-go from 0.44.0 to 0.45.0
+- chore(deps): bump github.com/stretchr/testify from 1.11.1 to 1.12.1
+- chore(deps): bump github.com/testcontainers/testcontainers-go from 0.43.0 to 0.45.0
 - chore(deps): bump go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp from 1.43.0 to 1.45.0
 - chore(deps): bump go.opentelemetry.io/otel/sdk from 1.45.0 to 1.47.0
-- chore(deps): bump go.opentelemetry.io/otel/trace from 1.45.0 to 1.47.0
-- chore(deps): bump golang.org/x/sys from 0.47.0 to 0.48.0
-- chore(deps): bump golang.org/x/sys from 0.48.0 to 0.49.0
-- chore(deps): bump google.golang.org/grpc from 1.82.1 to 1.83.1
-- chore(deps): bump google.golang.org/grpc from 1.83.1 to 1.83.2
+- chore(deps): bump go.opentelemetry.io/otel/trace from 1.44.0 to 1.47.0
+- chore(deps): bump golang.org/x/sys from 0.47.0 to 0.49.0
+- chore(deps): bump google.golang.org/grpc from 1.82.1 to 1.83.2
 - chore: adopt OpenSpec and document existing capabilities (#284)
 - ci: read Go version from go.mod instead of a fixed pin
 - docs: correct unpacked engine distribution directory variable (#285)
