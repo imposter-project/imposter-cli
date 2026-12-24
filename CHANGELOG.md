@@ -57,15 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat: support major version aliases for engine version (#203)
 
 ### Changed
-- chore(deps): bump docker/login-action from 4 to 4.5.2
-- chore(deps): bump docker/login-action from 4.5.2 to 4.6.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.43.0 to 1.43.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.30 to 1.19.31
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.31 to 1.19.32
+- chore(deps): bump docker/login-action from 4 to 4.6.0
+- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.43.0 to 1.43.2
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.30 to 1.19.32
 - chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.56.0 to 1.56.1
 - chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.100.0 to 1.101.0
-- chore(deps): bump github.com/docker/go-connections from 0.7.0 to 0.8.0
-- chore(deps): bump github.com/docker/go-connections from 0.8.0 to 0.8.1
+- chore(deps): bump github.com/docker/go-connections from 0.7.0 to 0.8.1
 - chore(deps): bump github.com/shirou/gopsutil/v4 from 4.26.6 to 4.26.7
 - chore: tidy go.sum entries
 
@@ -81,33 +78,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - chore(deps): bump actions/checkout from 6 to 7
 - chore(deps): bump actions/setup-go from 6 to 7
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.42.1 to 1.43.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.23 to 1.32.25
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.26 to 1.32.28
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.28 to 1.32.29
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.29 to 1.32.30
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.30 to 1.32.31
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.25 to 1.19.27
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.27 to 1.19.28
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.4 to 1.54.5
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.5 to 1.54.6
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.6 to 1.55.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.55.0 to 1.55.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.55.1 to 1.56.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.92.3 to 1.93.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.93.0 to 1.96.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.96.0 to 1.97.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.97.0 to 1.98.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.98.0 to 1.99.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.99.0 to 1.100.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.103.2 to 1.103.3
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.103.3 to 1.104.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.104.0 to 1.104.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.104.1 to 1.105.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.105.0 to 1.105.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.105.1 to 1.105.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.105.2 to 1.106.0
+- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.42.0 to 1.43.0
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.23 to 1.32.31
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/credentials from 1.19.22 to 1.19.30
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.4 to 1.56.0
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.92.3 to 1.100.0
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.103.2 to 1.106.0
 - chore(deps): bump github.com/shirou/gopsutil/v4 from 4.26.5 to 4.26.6
 - chore(deps): bump github.com/testcontainers/testcontainers-go from 0.42.0 to 0.43.0
 - chore(deps): bump golang.org/x/sys from 0.46.0 to 0.47.0
@@ -119,33 +95,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.2] - 2026-06-11
 ### Changed
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.41.11 to 1.41.12
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.41.12 to 1.42.0 and service/lambda from 1.92.2 to 1.92.3
+- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.41.11 to 1.42.0
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.92.1 to 1.92.3
 - chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.22 to 1.32.23
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.2 to 1.54.3
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.3 to 1.54.4
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.2 to 1.54.4
 - chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.103.1 to 1.103.2
 - chore(deps): bump golang.org/x/sys from 0.45.0 to 0.46.0
 
 ## [1.9.1] - 2026-06-05
 ### Changed
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.41.7 to 1.41.8
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.41.8 to 1.41.9
-- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.41.9 to 1.41.11
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.17 to 1.32.18
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.18 to 1.32.19
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.19 to 1.32.20
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.20 to 1.32.22
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.53.10 to 1.53.11
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.53.11 to 1.54.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.54.0 to 1.54.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.90.1 to 1.90.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.90.2 to 1.91.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.91.0 to 1.92.1
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.101.0 to 1.102.0
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.102.0 to 1.102.2
-- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.102.2 to 1.103.1
+- chore(deps): bump github.com/aws/aws-sdk-go-v2 from 1.41.7 to 1.41.11
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/config from 1.32.17 to 1.32.22
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.53.10 to 1.54.2
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.90.1 to 1.92.1
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/s3 from 1.101.0 to 1.103.1
 - chore(deps): bump github.com/shirou/gopsutil/v4 from 4.26.4 to 4.26.5
 - chore(deps): run go mod tidy to sync go.sum
 - chore(deps): update various indirect Go module dependencies
