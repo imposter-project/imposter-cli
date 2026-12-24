@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.14.1] - 2026-12-24
+### Changed
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/iam from 1.72.1 to 1.72.2
+- chore(deps): bump github.com/aws/aws-sdk-go-v2/service/lambda from 1.113.1 to 1.122.1
+- chore(deps): bump github.com/shirou/gopsutil/v4 from 4.26.9 to 4.26.11
+- chore(deps): bump golang.org/x/sys from 0.49.0 to 0.51.0
+- ci: retire the develop branch
+- ci: serialise release hook tests to avoid cross-package process kills
+- ci: serialise test packages to avoid cross-package process kills
+- docs: consolidate prior release notes
+- docs: consolidate v1.14.0 release notes
+
 ## [1.14.0] - 2026-12-23
 ### Added
 - feat: bundle plugins into AWS Lambda deployment packages (#283)
