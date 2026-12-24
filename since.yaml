@@ -6,4 +6,6 @@ ignore:
 before:
   - script: |
       export CGO_ENABLED=0
-      go test ./...
+      # serial: engine tests stop mocks by global process pattern match,
+      # so parallel packages kill each other's engines (see ci.yaml)
+      go test -p 1 ./...
