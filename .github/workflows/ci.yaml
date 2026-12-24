@@ -21,7 +21,9 @@ jobs:
       - name: Install dependencies
         run: go mod download
       - name: Test
-        run: go test -v ./...
+        # Run packages serially: engine tests stop mocks by global process
+        # pattern match, so parallel packages kill each other's engines.
+        run: go test -v -p 1 ./...
       - name: Build
         run: go build
 
