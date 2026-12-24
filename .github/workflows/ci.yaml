@@ -39,7 +39,7 @@ jobs:
 
   docker-build:
     needs: build
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     strategy:
       matrix:
         include:
@@ -64,11 +64,7 @@ jobs:
       - name: Set version
         id: tag
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=beta" >> "$GITHUB_OUTPUT"
-          fi
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push by digest
         id: build
@@ -118,12 +114,8 @@ jobs:
       - name: Set Docker tags
         id: tag
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-            echo "tags=impostermocks/cli:${VERSION},impostermocks/cli:latest" >> "$GITHUB_OUTPUT"
-          else
-            echo "tags=impostermocks/cli:beta" >> "$GITHUB_OUTPUT"
-          fi
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "tags=impostermocks/cli:${VERSION},impostermocks/cli:latest" >> "$GITHUB_OUTPUT"
 
       - name: Create manifest list and push
         working-directory: /tmp/digests
