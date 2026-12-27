@@ -168,6 +168,10 @@ The CLI SHALL pass each `-e`/`--env KEY=VALUE` argument to the mock engine and s
 - **WHEN** the CLI is run with `IMPOSTER_BAR=baz` set in its environment and no `-e` value for it
 - **THEN** the engine receives `IMPOSTER_BAR=baz`
 
+#### Scenario: Empty inherited log level
+- **WHEN** the CLI is run with `IMPOSTER_LOG_LEVEL=` set in its environment and no explicit `-e` value for it
+- **THEN** the engine is started with `IMPOSTER_LOG_LEVEL` set to the effective CLI log level
+
 ### Requirement: Plugins
 With `--enable-plugins` (default true) the CLI SHALL make the version-specific plugin directory available to the engine. With `--install-default-plugins` (default true), for engine types that use them, the CLI SHALL install any missing configured default plugins before starting, and a failure MUST be fatal. Plugin management itself is covered by the plugin-management capability.
 

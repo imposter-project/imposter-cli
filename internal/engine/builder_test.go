@@ -1,9 +1,11 @@
 package engine
 
 import (
-	"github.com/spf13/viper"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestGetConfiguredVersion(t *testing.T) {
@@ -164,6 +166,7 @@ func TestBuildEnvFromParent(t *testing.T) {
 		name         string
 		args         args
 		wantPrefixes []string
+		wantEnv      []string
 	}{
 		{
 			name:         "should include home",
@@ -190,10 +193,32 @@ func TestBuildEnvFromParent(t *testing.T) {
 			args:         args{options: StartOptions{LogLevel: "WARN"}, envOptions: EnvOptions{IncludeHome: false, IncludePath: false}, env: []string{"IMPOSTER_LOG_LEVEL=ERROR"}},
 			wantPrefixes: []string{"IMPOSTER_LOG_LEVEL=ERROR"},
 		},
+		{
+			name:    "should default log level when inherited log level is empty",
+			args:    args{options: StartOptions{LogLevel: "WARN"}, envOptions: EnvOptions{IncludeHome: false, IncludePath: false}, env: []string{"IMPOSTER_LOG_LEVEL="}},
+			wantEnv: []string{"IMPOSTER_LOG_LEVEL=WARN"},
+		},
+		{
+			name:    "should preserve explicitly empty log level env var",
+			args:    args{options: StartOptions{LogLevel: "WARN", Environment: []string{"IMPOSTER_LOG_LEVEL="}}, env: []string{}},
+			wantEnv: []string{"IMPOSTER_LOG_LEVEL="},
+		},
+		{
+			name:    "should prefer explicit log level over empty inherited value",
+			args:    args{options: StartOptions{LogLevel: "WARN", Environment: []string{"IMPOSTER_LOG_LEVEL=ERROR"}}, env: []string{"IMPOSTER_LOG_LEVEL="}},
+			wantEnv: []string{"IMPOSTER_LOG_LEVEL=ERROR"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := buildEnvFromParent(tt.args.env, tt.args.options, tt.args.envOptions)
+
+			if tt.wantEnv != nil {
+				if !reflect.DeepEqual(got, tt.wantEnv) {
+					t.Errorf("buildEnvFromParent() = %v, want %v", got, tt.wantEnv)
+				}
+				return
+			}
 
 			found := false
 			for _, prefix := range tt.wantPrefixes {
