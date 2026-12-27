@@ -243,6 +243,9 @@ func buildEnvFromParent(parentEnv []string, options StartOptions, envOptions Env
 	env := options.Environment
 
 	for _, e := range parentEnv {
+		if e == "IMPOSTER_LOG_LEVEL=" {
+			continue
+		}
 		if strings.HasPrefix(e, "IMPOSTER_") ||
 			strings.HasPrefix(e, "JAVA_TOOL_OPTIONS=") ||
 			(envOptions.IncludeHome && strings.HasPrefix(e, "HOME=")) ||
